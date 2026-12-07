@@ -69,13 +69,39 @@
         </div>
         <p id="audioStatus" role="status" hidden></p>
         <div id="audio"></div>
+        <details id="audioTools" hidden>
+          <summary>Ducking, Limiter und Soundbibliothek</summary>
+          <div class="row">
+            <label>Ducking <input id="ducking" type="range" min="0" max=".9" step=".05"></label>
+            <label class="inline"><input id="limiter" type="checkbox"> Limiter</label>
+            <label>Sound <select id="soundSelect"></select></label>
+            <button type="button" id="soundAdd">Als Spur hinzufügen</button>
+            <button type="button" id="soundSave">WAV speichern</button>
+          </div>
+        </details>
+        <details id="voiceTools" hidden>
+          <summary>FuzzVoice · lokale Sprachprobe</summary>
+          <div class="row">
+            <label>Stimmprofil <select id="voiceProfile"></select></label>
+            <label>Emotion <select id="emotion"><option value="neutral">Neutral</option><option value="calm">Ruhig</option><option value="excited">Aufgeregt</option><option value="stern">Streng</option></select></label>
+            <label>Tempo <input id="voiceRate" type="number" min=".6" max="1.5" step=".01"></label>
+            <label>Tonhöhe <input id="voicePitch" type="number" min=".6" max="1.45" step=".01"></label>
+            <label>Nachpause (Sek.) <input id="voicePause" type="number" min="0" max="2" step=".01"></label>
+          </div>
+          <label>Text für Sprachprobe <input id="voiceText" type="text" maxlength="180"></label>
+          <div class="row">
+            <button type="button" id="voiceTest">Sprachprobe abspielen</button>
+            <button type="button" id="voiceSave">Profil speichern</button>
+            <button type="button" id="voiceDownload">Profile als JSON speichern</button>
+          </div>
+        </details>
       </section>
       <section id="bridgePanel" aria-labelledby="projectTitle" hidden>
         <h2 id="projectTitle">AI Production Bridge</h2>
         <p>Wähle die JSON-Datei und die dazugehörigen Medien mit den Dateinamen aus dem Auftrag.</p>
         <p id="assetStatus" role="status" hidden></p>
         <div class="row">
-          <label>Auftrag importieren <input id="import" type="file" accept=".json,application/json"></label>
+          <label>Auftrag oder Drehbuch importieren <input id="import" type="file" accept=".json,application/json"></label>
           <label>Medien für JSON auswählen <input id="assets" type="file" accept="image/*,video/*,.mp3,.wav,.m4a,.aac,audio/*" multiple></label>
           <button id="save" type="button">Auftrag als JSON speichern</button>
           <button id="enqueue" type="button" class="primary">Auftrag in Warteschlange</button>
@@ -114,6 +140,20 @@
         <div data-texts></div>
         <div data-layers></div>
         <div data-rig></div>
+        <details data-camera-options>
+          <summary>Kamera und zeitgesteuerte Effekte</summary>
+          <div class="row">
+            <label>Hintergrund <select data-background><option value="gradient">Farbverlauf</option><option value="black">Schwarz</option><option value="vignette">Vignette</option></select></label>
+            <label>Fokus links / rechts <input data-focus-x type="range" min="0" max="1" step=".01"></label>
+            <label>Fokus oben / unten <input data-focus-y type="range" min="0" max="1" step=".01"></label>
+          </div>
+          <p>Der Fokus steuert den Ausschnitt bei „Format füllen“.</p>
+          <div data-cue-list></div>
+          <div class="row">
+            <button type="button" data-add-camera>Kamerabewegung hinzufügen</button>
+            <button type="button" data-add-cue>Effekt hinzufügen</button>
+          </div>
+        </details>
         <div class="row">
           <button type="button" data-add-text>Text hinzufügen</button>
           <label>Bildebene hinzufügen <input data-add-layer type="file" accept="image/*"></label>

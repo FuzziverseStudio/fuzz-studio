@@ -79,3 +79,6 @@ progress { width: 100%; }
   #monitor { grid-column: 2; grid-row: 1 / span 2; position: sticky; top: 1rem; }
   #quickPanel, #editor { grid-column: 1; }
 }
+
+body:not([data-mode=pro]) .mixOptions { display: none; }
+.mixOptions { border-bottom: 1px solid var(--edge); margin-bottom: .6rem; }

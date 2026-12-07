@@ -28,3 +28,11 @@ Das neue Studio bietet Quick Studio, Professional Studio und die AI Production B
 
 - [Bestandsaufnahme, Entwicklungsplan und Freigabestand](docs/phase-3.md)
 - [Bridge 2.0, JSON-Beispiele und lokaler Headless-Runner](docs/bridge-v2.md)
+
+## Phase 4 · Operation Autopilot
+
+Der lokale Produktionsablauf verbindet Drehbuch, Dialog-WAVs, Effekte, Medienpakete, Warteschlange und Export. Quick Studio, Professional Studio und AI Production Bridge bleiben erhalten.
+
+- [Meilensteine, Abnahme und Geräteprüfung](docs/phase-4.md)
+- [Bridge 3 und lokale Schnittstelle](docs/bridge-v3.md)
+- [Sprachsynthese, Stimmen und Lizenzen](docs/fuzzvoice.md)

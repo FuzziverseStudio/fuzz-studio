@@ -1,4 +1,5 @@
 import { decodeAudio } from './audio-file.mjs';
+import { audioWindow, duckMusic, fadeEnvelope } from './mix.mjs';
 
 export async function prepareAudio(project, assets, dispose, signal, exporting) {
   if (!project.audio.length) return null;
@@ -13,7 +14,19 @@ export async function prepareAudio(project, assets, dispose, signal, exporting) 
   const analyser = context.createAnalyser();
   analyser.fftSize = 1024;
   analyser.smoothingTimeConstant = .55;
-  master.connect(analyser);
+  if (project.mix?.limiter) {
+    const limiter = context.createDynamicsCompressor();
+    limiter.threshold.value = -8;
+    limiter.knee.value = 0;
+    limiter.ratio.value = 20;
+    limiter.attack.value = .003;
+    limiter.release.value = .08;
+    const ceiling = context.createWaveShaper();
+    ceiling.curve = Float32Array.from({ length: 2049 }, (_, i) => Math.max(-.96, Math.min(.96, i / 1024 - 1)));
+    master.connect(limiter).connect(ceiling).connect(analyser);
+  } else master.connect(analyser);
+  const music = context.createGain();
+  music.connect(master);
   analyser.connect(context.destination);
   const target = exporting ? context.createMediaStreamDestination() : null;
   if (target) {
@@ -44,12 +57,12 @@ export async function prepareAudio(project, assets, dispose, signal, exporting) 
       signal.throwIfAborted();
       const source = context.createBufferSource();
       source.buffer = decoded.get(item.media);
+      const window = audioWindow(source.buffer, item);
       const volume = context.createGain();
-      volume.gain.value = item.volume;
       source.connect(volume);
-      volume.connect(master);
+      volume.connect(item.role === 'music' ? music : master);
       if (item.role === 'voice') volume.connect(voice);
-      sources.push({ source, offset: item.start });
+      sources.push({ source, volume, item, window });
     }
   } catch (error) {
     if (error.name === 'AbortError') throw error;
@@ -59,7 +72,14 @@ export async function prepareAudio(project, assets, dispose, signal, exporting) 
     track: target?.stream.getAudioTracks()[0],
     start() {
       soundStart = context.currentTime + .025;
-      for (const { source, offset } of sources) source.start(soundStart + offset);
+      const voices = sources.filter(({ item }) => item.role === 'voice' && item.volume > 0)
+        .map(({ item, window }) => ({ start: item.start, duration: window.duration }));
+      duckMusic(music.gain, soundStart, voices, project.mix?.ducking);
+      for (const { source, volume, item, window } of sources) {
+        const at = soundStart + item.start;
+        fadeEnvelope(volume.gain, at, window.duration, item.volume * window.boost, item);
+        source.start(at, window.offset, window.duration);
+      }
     },
     time() { return Math.max(0, context.currentTime - soundStart); },
     pause() {

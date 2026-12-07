@@ -1,4 +1,5 @@
-const profiles = { Fuzzy: 1, Kage: .72, Nyx: .85 };
+const profiles = { Fuzzy: 1, Kage: .72, Nyx: .85, 'Lord Fuzzy': .9 };
+const mouthShapes = { rest: [1, 1], open: [1, 2.2], wide: [1.32, 1.5], round: [.7, 1.9], closed: [1.15, .55] };
 const parts = ['wingLeft', 'wingRight', 'body', 'earLeft', 'earRight', 'head', 'eyes', 'lids', 'mouth'];
 const pivots = {
   wingLeft: [.45, .55], wingRight: [.55, .55], body: [.5, .82],
@@ -17,6 +18,15 @@ export function validateRig(rig, path, checkAsset) {
   require(Number.isFinite(rig.size) && rig.size >= .1 && rig.size <= .9, 'size');
   require(Number.isFinite(rig.intensity) && rig.intensity >= 0 && rig.intensity <= 1, 'intensity');
   require(typeof rig.parts?.head === 'string', 'parts.head');
+  if (rig.visemes !== undefined) {
+    require(Array.isArray(rig.visemes) && rig.visemes.length <= 150, 'visemes');
+    let end = 0;
+    for (const cue of rig.visemes) {
+      require(cue && Object.hasOwn(mouthShapes, cue.shape) && Number.isFinite(cue.start)
+        && Number.isFinite(cue.end) && cue.start >= end && cue.end > cue.start && cue.end <= 60, 'visemes');
+      end = cue.end;
+    }
+  }
   for (const [part, name] of Object.entries(rig.parts)) {
     require(parts.includes(part), 'parts.' + part);
     checkAsset(name, path + '.parts.' + part, ['image']);
@@ -70,7 +80,9 @@ export function drawRig(ctx, rig, images, time, signal, width, height) {
   draw('head');
   if (pose.blink && rig.parts.lids) draw('lids');
   else draw('eyes', 0, 1, pose.blink ? .15 : 1, pose.gazeX, pose.gazeY);
-  draw('mouth', 0, 1, pose.mouth);
+  const shape = rig.visemes?.find(item => time >= item.start && time < item.end)?.shape;
+  const [mouthX, mouthY] = shape ? mouthShapes[shape] : [1, pose.mouth];
+  draw('mouth', 0, mouthX, mouthY);
   ctx.restore();
   ctx.restore();
 }

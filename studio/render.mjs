@@ -1,7 +1,13 @@
+import { cameraPose, drawCues } from './cues.mjs';
 import { mediaKind, position, presets, timeline } from './project.mjs';
 import { drawRig } from './motion.mjs';
 
-function background(ctx, width, height) {
+function background(ctx, width, height, style) {
+  if (style === 'black') {
+    ctx.fillStyle = '#000';
+    ctx.fillRect(0, 0, width, height);
+    return;
+  }
   const gradient = ctx.createLinearGradient(0, 0, width, height);
   gradient.addColorStop(0, '#241136');
   gradient.addColorStop(.58, '#47226a');
@@ -143,13 +149,14 @@ export function renderer(canvas, project, media, onVideoError) {
         const target = Math.min(t, playing.duration);
         if (Math.abs(playing.currentTime - target) > .25) playing.currentTime = target;
       }
-      background(ctx, width, height);
+      background(ctx, width, height, scene.background);
       const settings = scene.effects;
       const preset = presets[settings.preset];
       const amount = settings.intensity;
       const wave = (1 - Math.cos(t * .84)) / 2;
       const motion = settings.reactive ? signal.bass * .11 + signal.level * .06 : 0;
-      const scale = 1 + preset.zoom * amount * wave + motion;
+      const camera = cameraPose(scene.camera, t, signal.beat);
+      const scale = 1 + preset.zoom * amount * wave + motion + camera.zoom;
       const pan = preset.pan * amount * Math.sin(t * .7) * .24;
       const manual = scene.fit === 'manual';
       const sourceWidth = incoming?.videoWidth || incoming?.naturalWidth;
@@ -158,9 +165,16 @@ export function renderer(canvas, project, media, onVideoError) {
         // Contain keeps logos and all of the source frame visible during camera moves.
         const safeScale = scene.fit === 'contain' ? Math.min(1, .84 * scale + (amount ? 0 : .16)) : scale;
         const box = position(sourceWidth, sourceHeight, width, height, scene.fit,
-          manual ? scene.x + pan : pan, manual ? scene.y : 0,
-          manual ? scene.scale * scale : (preset.zoom || motion) ? safeScale : 1);
-        if (scene.fit === 'contain') box[0] = Math.max(0, Math.min(width - box[2], box[0]));
+          (manual ? scene.x : 0) + pan + camera.x, (manual ? scene.y : 0) + camera.y,
+          manual ? scene.scale * scale : (preset.zoom || motion || camera.zoom) ? safeScale : 1);
+        if (scene.fit === 'cover' && scene.focus) {
+          box[0] = Math.max(width - box[2], Math.min(0, width * .5 - scene.focus.x * box[2] + (pan + camera.x) * width));
+          box[1] = Math.max(height - box[3], Math.min(0, height * .5 - scene.focus.y * box[3] + camera.y * height));
+        }
+        if (scene.fit === 'contain') {
+          box[0] = Math.max(0, Math.min(width - box[2], box[0]));
+          box[1] = Math.max(0, Math.min(height - box[3], box[1]));
+        }
         ctx.drawImage(incoming, ...box);
       }
       effects(ctx, settings, t, width, height, signal);
@@ -177,6 +191,14 @@ export function renderer(canvas, project, media, onVideoError) {
         ctx.globalAlpha = 1;
       }
       if (scene.rig) drawRig(ctx, scene.rig, media.images, t, signal, width, height);
+      if (scene.background === 'vignette') {
+        const tint = ctx.createRadialGradient(width / 2, height / 2, height * .15, width / 2, height / 2, Math.hypot(width, height) * .55);
+        tint.addColorStop(0, 'transparent');
+        tint.addColorStop(1, '#000c');
+        ctx.fillStyle = tint;
+        ctx.fillRect(0, 0, width, height);
+      }
+      drawCues(ctx, scene.cues, t, width, height);
       const visibleTexts = new Map();
       for (const text of scene.texts) {
         if (t < text.start || t >= text.end) continue;

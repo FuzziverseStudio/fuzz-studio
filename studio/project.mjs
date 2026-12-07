@@ -1,3 +1,5 @@
+import { validateCues } from './cues.mjs';
+import { validateMix } from './mix.mjs';
 import { validateRig } from './motion.mjs';
 
 export const version = 1;
@@ -94,6 +96,7 @@ export function validate(data, assets) {
       number(item.end, field + '.end', 0, value.duration);
       requireValue(item.end > item.start, field, 'Ende muss nach dem Start liegen');
     });
+    validateCues(value, path);
     if (value.rig !== undefined) validateRig(value.rig, path + '.rig', asset);
     object(value.effects, path + '.effects');
     choice(value.effects.preset, path + '.effects.preset', Object.keys(presets));
@@ -101,16 +104,22 @@ export function validate(data, assets) {
     requireValue(typeof value.effects.reactive === 'boolean', path + '.effects.reactive', 'true oder false erwartet');
   });
   number(length, 'Gesamtdauer', 1, 180);
-  list(data.audio, 'audio', 0, 8);
+  list(data.audio, 'audio', 0, 16);
   data.audio.forEach((item, index) => {
     const path = `audio[${index}]`;
     object(item, path);
     asset(item.media, path + '.media', ['audio']);
-    choice(item.role, path + '.role', ['music', 'voice']);
+    choice(item.role, path + '.role', ['music', 'voice', 'sfx']);
+    validateMix(item, path);
     number(item.start, path + '.start', 0, length);
     requireValue(item.start < length, path + '.start', 'muss vor dem Projektende liegen');
     number(item.volume, path + '.volume', 0, 1);
   });
+  if (data.mix !== undefined) {
+    object(data.mix, 'mix');
+    number(data.mix.ducking ?? 0, 'mix.ducking', 0, .9);
+    if (data.mix.limiter !== undefined) requireValue(typeof data.mix.limiter === 'boolean', 'mix.limiter', 'true oder false');
+  }
   if (data.satire !== undefined) requireValue(typeof data.satire === 'boolean', 'satire', 'true oder false erwartet');
   return length;
 }

@@ -1,3 +1,6 @@
+import { direct } from './director.mjs';
+import { sounds, soundWav } from './sounds.mjs';
+import { previewSpeech, voiceProfiles, voiceSettings } from './voice.mjs';
 import { broadcast, mediaKind, project, scene, timeline, validate } from './project.mjs';
 import { createProduction } from './production.mjs';
 import { audioDuration, audioPreview, inspectAudio } from './audio-file.mjs';
@@ -51,6 +54,7 @@ function field(title, type, value, update, range = {}) {
   const label = document.createElement('label');
   label.textContent = title;
   const input = document.createElement(Array.isArray(type) ? 'select' : 'input');
+  if (Array.isArray(type)) input.setAttribute('aria-label', title);
   if (Array.isArray(type)) for (const [value, name] of type) input.add(new Option(name, value));
   else input.type = type;
   Object.assign(input, range);
@@ -100,7 +104,7 @@ function register(files) {
 
 async function registerAudioFiles(files, role, report) {
   if (!files.length || loadingAudio || engine.busy) return;
-  if (role && model.audio.length >= 8) throw new Error('Ein Projekt kann maximal acht Audiospuren enthalten.');
+  if (role && model.audio.length >= 16) throw new Error('Ein Projekt kann maximal 16 Audiospuren enthalten.');
   if (role && mediaKind(files[0]) !== 'audio') throw new Error('Wähle eine Audiodatei im Format MP3, WAV, M4A oder AAC.');
   const pending = collectFiles(files);
   const target = model;
@@ -130,6 +134,8 @@ async function registerAudioFiles(files, role, report) {
 function renderEditor() {
   $('resolution').value = model.export.resolution;
   $('format').value = model.export.format;
+  $('ducking').value = model.mix?.ducking ?? 0;
+  $('limiter').checked = model.mix?.limiter ?? false;
   const cards = $('scenes');
   const lane = $('timeline');
   lane.replaceChildren();
@@ -152,19 +158,19 @@ function renderEditor() {
     const duration = audioDuration(assets.get(item.media)) ?? length;
     track.style.setProperty('--start', `${100 * start}%`);
     track.style.setProperty('--length', `${100 * Math.max(0, Math.min(1 - start, duration / length))}%`);
-    track.textContent = `${item.role === 'voice' ? 'Stimme' : 'Musik'} · ${item.media} ab ${item.start} s`;
+    track.textContent = `${item.role === 'voice' ? 'Stimme' : item.role === 'sfx' ? 'Sound' : 'Musik'} · ${item.media} ab ${item.start} s`;
     audioLane.append(track);
   }
   const primary = model.scenes[selectedTemplate === 'news' || selectedTemplate === 'breaking' ? 1 : 0] ?? model.scenes[0];
   $('quickHeadline').value = primary.texts.find(text => text.position !== 'ticker')?.text ?? '';
-  const opened = new Set([...cards.querySelectorAll('details')].map((item, index) => item.open ? index : -1));
+  const opened = [...cards.children].map(card => [...card.querySelectorAll('details')].map(item => item.open));
   cards.replaceChildren();
   model.scenes.forEach((value, index) => {
     const card = $('sceneCard').content.cloneNode(true);
     const article = card.querySelector('article');
     const part = name => article.querySelector(`[data-${name}]`);
     const update = (key, next) => { value[key] = next; };
-    card.querySelector('details').open = opened.has(index);
+    card.querySelectorAll('details').forEach((details, i) => { details.open = Boolean(opened[index]?.[i]); });
     part('title').textContent = `${index + 1}. ${value.media || 'Leere Szene'}`;
     part('up').disabled = index === 0;
     part('up').onclick = () => {
@@ -186,6 +192,10 @@ function renderEditor() {
         return;
       }
       value.transition.duration = Math.min(value.transition.duration, next / 2);
+      for (const key of ['camera', 'cues']) {
+        if (value[key]) value[key] = value[key].filter(item => item.start < next)
+          .map(item => ({ ...item, end: Math.min(item.end, next) }));
+      }
       for (const item of [...value.texts, ...value.layers]) {
         if (item.end === value.duration || item.end > next) item.end = next;
         item.start = Math.min(item.start, item.end - .1);
@@ -233,6 +243,33 @@ function renderEditor() {
       document.createTextNode(value.rig.profile),
       field('Figurengröße', 'range', value.rig.size, next => { value.rig.size = next; }, { min: .1, max: .9, step: '.01' }),
       field('Bewegungsintensität', 'range', value.rig.intensity, next => { value.rig.intensity = next; }, { min: 0, max: 1, step: '.01' }));
+    bind(part('background'), value.background ?? 'gradient', next => { value.background = next; });
+    for (const axis of ['x', 'y']) {
+      bind(part('focus-' + axis), value.focus?.[axis] ?? .5, next => {
+        value.focus ??= { x: .5, y: .5 };
+        value.focus[axis] = next;
+      });
+    }
+    const labels = {
+      camera: [['punch', 'Punch-in'], ['shake', 'Kamerabeben'], ['drift', 'Kamerafahrt']],
+      cues: [['energy', 'Cyberenergie'], ['lightning', 'Entladung'], ['glitch', 'Glitch'], ['flash', 'Lichtblitz']],
+    };
+    for (const [key, choices] of Object.entries(labels)) {
+      const events = value[key] ?? [];
+      events.forEach((event, i) => row(part('cue-list'),
+        field(key === 'camera' ? 'Kamera' : 'Effekt', choices, event.type, next => { event.type = next; }),
+        field('Beginn (Sek.)', 'number', event.start, next => { event.start = next; }, time),
+        field('Ende (Sek.)', 'number', event.end, next => { event.end = next; }, time),
+        field('Stärke', 'range', event.intensity, next => { event.intensity = next; }, { min: 0, max: 1, step: '.05' }),
+        button('Entfernen', () => changeArray(events, i, renderEditor))));
+      const control = part(key === 'camera' ? 'add-camera' : 'add-cue');
+      control.disabled = events.length >= 24;
+      control.onclick = () => {
+        value[key] = events;
+        events.push({ type: choices[0][0], start: 0, end: Math.min(1, value.duration), intensity: .5 });
+        renderEditor();
+      };
+    }
     part('add-layer').disabled = value.layers.length >= 6;
     part('add-layer').onchange = event => fileList(event.target, ([file]) => {
       if (!file) return;
@@ -250,7 +287,7 @@ function renderEditor() {
     const file = assets.get(item.media);
     const duration = audioDuration(file);
     const time = new Intl.NumberFormat('de', { minimumFractionDigits: 1, maximumFractionDigits: 1 }).format(duration || 0);
-    label.textContent = `${item.role === 'music' ? 'Musik' : 'Stimme'} · ${item.media} · ${duration ? time + ' s' : 'Datei fehlt'}`;
+    label.textContent = `${item.role === 'music' ? 'Musik' : item.role === 'sfx' ? 'Sound' : 'Stimme'} · ${item.media} · ${duration ? time + ' s' : file ? 'Dauer noch nicht geprüft' : 'Datei fehlt'}`;
     const play = button(audition.playing(item) ? 'Pause' : 'Abspielen', async () => {
       if (engine.busy || !file) return;
       play.disabled = true;
@@ -278,6 +315,17 @@ function renderEditor() {
         audition.reset(item);
         changeArray(model.audio, index, renderEditor);
       }));
+    const mixOptions = document.createElement('details');
+    mixOptions.className = 'mixOptions';
+    const title = document.createElement('summary');
+    title.textContent = 'Spurbearbeitung';
+    mixOptions.append(title);
+    row(mixOptions,
+      field('Fade-in (Sek.)', 'number', item.fadeIn ?? 0, value => { item.fadeIn = value; }, { min: 0, max: 30, step: '.1' }),
+      field('Fade-out (Sek.)', 'number', item.fadeOut ?? 0, value => { item.fadeOut = value; }, { min: 0, max: 30, step: '.1' }),
+      field('Lautstärke angleichen', 'checkbox', item.normalize ?? false, value => { item.normalize = value; }),
+      field('Stille an den Rändern kürzen', 'checkbox', item.trimSilence ?? false, value => { item.trimSilence = value; }));
+    audio.append(mixOptions);
   }
 }
 
@@ -327,14 +375,23 @@ $('import').onchange = async event => {
     try { data = JSON.parse(await file.text()); }
     catch { throw new Error('Die Datei enthält kein gültiges JSON.'); }
     if (sequence !== projectLoad || engine.busy) return;
-    const prepared = prepareJob(data);
+    const script = data.kind === 'fuzz-script' ? direct(data) : null;
+    const prepared = prepareJob(script?.job ?? data);
     if (JSON.stringify(model) !== JSON.stringify(project()) &&
       !window.confirm('Das aktuelle Projekt durch den importierten Auftrag ersetzen?')) return;
     audition.reset();
     selectedTemplate = data.template ?? '';
+    if (script) {
+      for (const id of script.soundIds) {
+        const name = `fuzz-${id}.wav`;
+        if (!assets.has(name)) assets.set(name, new File([soundWav(id)], name, { type: 'audio/wav' }));
+      }
+    }
     model = prepared;
     renderEditor();
-    status('Auftrag geladen. Wähle die zugehörigen Medien aus und starte die Vorschau.');
+    status(script?.dialogue.length
+      ? 'Drehbuch geladen. Lege die fehlenden Dialog-WAVs mit den angezeigten Namen dazu oder erzeuge sie mit dem lokalen Runner.'
+      : 'Auftrag geladen. Wähle die zugehörigen Medien aus und starte die Vorschau.');
   } catch (error) {
     if (sequence === projectLoad) status(error.message);
   }
@@ -406,6 +463,9 @@ document.addEventListener('visibilitychange', () => {
 });
 function selectMode(next) {
   mode = next;
+  document.body.dataset.mode = mode;
+  $('audioTools').hidden = mode !== 'pro';
+  $('voiceTools').hidden = mode !== 'pro';
   for (const id of ['quick', 'pro', 'bridge']) $(`mode-${id}`).setAttribute('aria-pressed', String(mode === id));
   $('quickPanel').hidden = mode !== 'quick';
   $('scenePanel').hidden = mode !== 'pro';
@@ -451,6 +511,86 @@ $('quickHeadline').onchange = event => {
   else if (text) shot.texts.push({ text, start: 0, end: shot.duration, position: 'top' });
   renderEditor();
 };
+
+function downloadLocal(file) {
+  const link = document.createElement('a');
+  link.href = URL.createObjectURL(file);
+  link.download = file.name;
+  link.click();
+  setTimeout(() => URL.revokeObjectURL(link.href), 30000);
+}
+$('ducking').oninput = event => {
+  model.mix ??= {};
+  model.mix.ducking = event.target.valueAsNumber;
+};
+$('limiter').onchange = event => {
+  model.mix ??= {};
+  model.mix.limiter = event.target.checked;
+};
+for (const [id, label] of Object.entries(sounds)) $('soundSelect').add(new Option(label, id));
+function selectedSound() {
+  const id = $('soundSelect').value;
+  return new File([soundWav(id)], `fuzz-${id}.wav`, { type: 'audio/wav' });
+}
+$('soundSave').onclick = () => downloadLocal(selectedSound());
+$('soundAdd').onclick = async () => {
+  const report = message => localStatus('audioStatus', message);
+  if (engine.busy || loadingAudio) return;
+  if (model.audio.length >= 16) return report('Maximal 16 Audiospuren.');
+  const file = selectedSound();
+  const actual = assets.get(file.name) ?? file;
+  const target = model;
+  loadingAudio = true;
+  controls();
+  try {
+    await inspectAudio(actual);
+    if (target !== model) return;
+    assets.set(file.name, actual);
+    model.audio.push({ media: file.name, role: 'sfx', start: 0, volume: .7 });
+    renderEditor();
+    report(`Sound „${sounds[$('soundSelect').value]}“ hinzugefügt.`);
+  } catch (error) { report(error.message); }
+  finally { loadingAudio = false; controls(); }
+};
+const voiceKey = 'fuzz-voice-profiles-v1';
+let savedVoices = {};
+try { savedVoices = JSON.parse(localStorage.getItem(voiceKey) ?? '{}') ?? {}; } catch { /* Defaults are available. */ }
+for (const name of Object.keys(voiceProfiles)) $('voiceProfile').add(new Option(name));
+function voiceControls() {
+  const current = voiceSettings($('voiceProfile').value, savedVoices[$('voiceProfile').value]);
+  $('voiceRate').value = current.rate;
+  $('voicePitch').value = current.pitch;
+  $('voicePause').value = current.pause;
+}
+function currentVoice() {
+  const profile = $('voiceProfile').value;
+  return { ...voiceProfiles[profile], rate: $('voiceRate').valueAsNumber, pitch: $('voicePitch').valueAsNumber,
+    pause: $('voicePause').valueAsNumber };
+}
+$('voiceProfile').onchange = voiceControls;
+$('voiceSave').onclick = () => {
+  try {
+    const name = $('voiceProfile').value;
+    const profile = currentVoice();
+    voiceSettings(name, profile);
+    const copy = { ...savedVoices, [name]: profile };
+    localStorage.setItem(voiceKey, JSON.stringify(copy));
+    savedVoices = copy;
+    localStatus('audioStatus', `Stimmprofil „${name}“ auf diesem Gerät gespeichert.`);
+  } catch (error) { localStatus('audioStatus', error.message); }
+};
+$('voiceDownload').onclick = () => downloadLocal(new File([JSON.stringify({ ...voiceProfiles, ...savedVoices }, null, 2)],
+  'fuzz-stimmen.json', { type: 'application/json' }));
+$('voiceTest').onclick = () => {
+  try {
+    const text = $('voiceText').value.trim();
+    if (!text) throw new Error('Gib zuerst einen Text für die Sprachprobe ein.');
+    const settings = voiceSettings($('voiceProfile').value, currentVoice(), $('emotion').value);
+    const speech = previewSpeech(text, settings);
+    speech.onerror = () => localStatus('audioStatus', 'Die lokale Systemstimme konnte den Text nicht abspielen.');
+  } catch (error) { localStatus('audioStatus', error.message); }
+};
+try { voiceControls(); } catch { savedVoices = {}; voiceControls(); }
 
 function renderQueue() {
   const list = $('queue');

@@ -18,7 +18,7 @@ export function prepareJob(input, files) {
     validate(input, files);
     return structuredClone(input);
   }
-  if (input.version !== 2) throw new Error('version: 1 oder 2 erwartet.');
+  if (![2, 3].includes(input.version)) throw new Error('version: 1, 2 oder 3 erwartet.');
   const aliases = object(input.assets ?? {}, 'assets');
   if (Object.keys(aliases).length > 128) throw new Error('assets: höchstens 128 Einträge.');
   for (const [key, name] of Object.entries(aliases)) localName(name, `assets.${key}`);
@@ -29,6 +29,7 @@ export function prepareJob(input, files) {
   const labels = object(input.labels ?? {}, 'labels');
   const base = input.template === undefined ? project() : template(input.template, labels);
   const data = { ...base, export: { ...base.export, ...object(input.export ?? {}, 'export') } };
+  if (input.mix !== undefined) data.mix = input.mix;
   if (input.satire !== undefined) data.satire = input.satire;
   if (input.scenes !== undefined && (!Array.isArray(input.scenes) || input.scenes.length > 24)) {
     throw new Error('scenes: Liste mit höchstens 24 Szenen erwartet.');
@@ -64,7 +65,7 @@ export function prepareJob(input, files) {
     return value;
   });
   const audio = input.audio ?? [];
-  if (!Array.isArray(audio) || audio.length > 8) throw new Error('audio: Liste mit höchstens acht Spuren erwartet.');
+  if (!Array.isArray(audio) || audio.length > 16) throw new Error('audio: Liste mit höchstens 16 Spuren erwartet.');
   data.audio = audio.map(item => ({ start: 0, volume: 1, role: 'music', ...object(item, 'Audio'), media: reference(item.media) }));
   if (input.subtitles !== undefined) {
     if (!Array.isArray(input.subtitles) || input.subtitles.length > 200) throw new Error('subtitles: Liste mit höchstens 200 Einträgen erwartet.');
@@ -103,5 +104,9 @@ export function writeJob(model) {
     }
     return { ...shot, character: ids.get(definition) };
   });
-  return { ...snapshot, version: 2, scenes, ...(ids.size ? { characters } : {}) };
+  const advanced = snapshot.mix || snapshot.audio.length > 8 || snapshot.audio.some(track =>
+    track.role === 'sfx' || ['fadeIn', 'fadeOut', 'normalize', 'trimSilence'].some(field => field in track)) ||
+    scenes.some(shot => shot.camera || shot.cues || shot.focus || shot.background) ||
+    Object.values(characters).some(rig => rig.visemes || rig.profile === 'Lord Fuzzy');
+  return { ...snapshot, version: advanced ? 3 : 2, scenes, ...(ids.size ? { characters } : {}) };
 }

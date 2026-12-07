@@ -61,7 +61,7 @@ test('Studio im Browser', async t => {
   const { project, scene } = await import('../studio/project.mjs');
   const temporary = await mkdtemp(join(tmpdir(), 'fuzz-studio-'));
   t.after(() => rm(temporary, { recursive: true, force: true }));
-  const files = ['index.html', 'studio.css', 'studio.mjs', 'audio-file.mjs', 'project.mjs', 'render.mjs', 'audio.mjs', 'record.mjs', 'production.mjs', 'bridge.mjs', 'templates.mjs', 'motion.mjs'];
+  const files = (await require('node:fs/promises').readdir(join(__dirname, '../studio'))).filter(file => /[.](html|css|mjs)$/.test(file));
   const contents = new Map(await Promise.all(files.map(async file => [file, await readFile(join(__dirname, '../studio', file))])));
   const server = createServer((request, response) => {
     const file = request.url === '/studio/' ? 'index.html' : request.url.replace(/^\/studio\//, '');
@@ -219,7 +219,7 @@ test('Studio im Browser', async t => {
     assert.equal(await page.locator('#audio > .row').count(), 1);
     await page.locator('#audio').getByLabel('Start (Sek.)').fill('0.5');
     await page.locator('#audio').getByLabel('Start (Sek.)').press('Tab');
-    await page.locator('#audio').getByLabel('Lautstärke').fill('0.65');
+    await page.locator('#audio').getByLabel('Lautstärke', { exact: true }).fill('0.65');
     await page.locator('#scenes').getByLabel('Dauer (Sek.)', { exact: true }).fill('1.8');
     await page.locator('#scenes').getByLabel('Dauer (Sek.)', { exact: true }).press('Tab');
     await page.locator('#resolution').selectOption('480');
@@ -291,6 +291,35 @@ test('Studio im Browser', async t => {
     assert.ok(Number(metadata.streams[0].nb_read_frames) > 4);
   });
 
+  await t.test('Profiwerkzeuge: Sound-WAV, Kamera-Cue und gespeichertes Stimmprofil', async subtest => {
+    const page = await open(subtest);
+    await page.locator('#mode-pro').click();
+    await page.getByText('Ducking, Limiter und Soundbibliothek', { exact: true }).click();
+    await page.locator('#soundSelect').selectOption('energy');
+    await page.locator('#soundAdd').click();
+    await status(page, 'hinzugefügt');
+    assert.match(await page.locator('#audio').innerText(), /fuzz-energy.wav/);
+    const saved = page.waitForEvent('download');
+    await page.locator('#soundSave').click();
+    const wav = await readFile(await (await saved).path());
+    assert.equal(wav.toString('ascii', 0, 4), 'RIFF');
+    const card = page.locator('#scenes article').first();
+    await card.getByText('Texte, Ebenen und Effekte', { exact: true }).click();
+    await card.getByText('Kamera und zeitgesteuerte Effekte', { exact: true }).click();
+    await card.getByRole('button', { name: 'Kamerabewegung hinzufügen' }).click();
+    assert.equal(await card.getByLabel('Kamera', { exact: true }).inputValue(), 'punch');
+    await page.getByText('FuzzVoice · lokale Sprachprobe', { exact: true }).click();
+    await page.locator('#voiceProfile').selectOption('Lord Fuzzy');
+    await page.locator('#voiceRate').fill('0.8');
+    await page.locator('#voiceSave').click();
+    await status(page, 'auf diesem Gerät gespeichert');
+    await page.reload();
+    await page.locator('#mode-pro').click();
+    await page.getByText('FuzzVoice · lokale Sprachprobe', { exact: true }).click();
+    await page.locator('#voiceProfile').selectOption('Lord Fuzzy');
+    assert.equal(await page.locator('#voiceRate').inputValue(), '0.8');
+  });
+
   await t.test('Nachrichtenstudio und Editor, WebM-Rückfall sowie Stoppen', async subtest => {
     const page = await open(subtest, () => {
       const Native = MediaRecorder;
@@ -306,7 +335,7 @@ test('Studio im Browser', async t => {
     await status(page, 'Nachrichtenstudio geladen');
     assert.equal(await page.locator('#scenes article').count(), 3);
     const card = page.locator('#scenes article').nth(1);
-    await card.locator('summary').click();
+    await card.getByText('Texte, Ebenen und Effekte', { exact: true }).click();
     await card.getByLabel('Text', { exact: true }).first().fill('Testschlagzeile');
     await card.getByLabel('Bildanpassung').selectOption('manual');
     assert.ok(await card.locator('[data-manual]').isVisible());
