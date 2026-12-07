@@ -1,0 +1,125 @@
+<!doctype html>
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Fuzzyware Visual Production Studio</title>
+  <link rel="stylesheet" href="./studio.css">
+  <script type="module" src="./studio.mjs"></script>
+</head>
+<body>
+  <header class="masthead">
+    <strong class="brand">FUZZYWARE<span> ENGINE</span></strong>
+    <a href="../">Klassisches Studio</a>
+  </header>
+  <nav class="modes" aria-label="Studiobereich">
+    <button id="mode-quick" type="button" aria-pressed="true">Quick Studio</button>
+    <button id="mode-pro" type="button" aria-pressed="false">Professional Studio</button>
+    <button id="mode-bridge" type="button" aria-pressed="false">AI Production Bridge</button>
+  </nav>
+  <main>
+    <section id="quickPanel" aria-labelledby="quickTitle">
+      <h1 id="quickTitle">Quick Studio</h1>
+      <div class="row">
+        <label>Bild oder Video wählen <input id="quickMedia" type="file" accept="image/*,video/*"></label>
+        <label>Audio hinzufügen <input id="quickAudio" type="file" accept=".mp3,.wav,.m4a,.aac,audio/*"></label>
+        <label>Produktionsvorlage <select id="quickTemplate"><option value="">Eigene Szene</option></select></label>
+        <button id="quickUse" type="button">Vorlage laden</button>
+      </div>
+      <label>Titel oder Schlagzeile <input id="quickHeadline" type="text" maxlength="180"></label>
+      <p id="quickStatus" role="status" hidden></p>
+    </section>
+    <section id="monitor" aria-labelledby="outputTitle">
+      <h2 id="outputTitle">Vorschau und Export</h2>
+      <canvas id="canvas" width="720" height="1280" aria-label="Videovorschau"></canvas>
+      <div id="exportSettings" class="row" hidden>
+        <label>Auflösung <select id="resolution"><option value="480">480p</option><option value="720" selected>720p</option><option value="1080">1080p</option></select></label>
+        <label>Format <select id="format"><option>9:16</option><option>16:9</option><option>1:1</option></select></label>
+      </div>
+      <div class="row">
+        <button id="preview">Vorschau starten</button>
+        <button id="export" class="primary">Video exportieren</button>
+        <button id="stop" disabled>Stopp</button>
+      </div>
+      <progress id="progress" max="1" value="0" aria-label="Fortschritt"></progress>
+      <p id="status" role="status">Bereit. Füge Szenen hinzu oder lade das Nachrichtenstudio.</p>
+      <p id="recordHint">Lass beim Export Safari im Vordergrund und das Display eingeschaltet.</p>
+      <div id="result" hidden>
+        <video id="output" controls playsinline preload="metadata"></video>
+        <div class="row"><button id="share">Video teilen / speichern</button><a id="download" class="button">Video herunterladen</a></div>
+      </div>
+    </section>
+    <form id="editor">
+      <section id="scenePanel" aria-labelledby="sceneTitle" hidden>
+        <h2 id="sceneTitle">Szenen und Timeline</h2>
+        <div id="timeline" class="timeline" aria-label="Timeline"></div>
+        <div id="audioTimeline" class="audio-timeline" aria-label="Audio-Timeline"></div>
+        <div class="row">
+          <label>Bilder oder Videos hinzufügen <input id="addMedia" type="file" accept="image/*,video/*" multiple></label>
+          <button type="button" id="addScene">Leere Szene hinzufügen</button>
+          <button type="button" id="broadcast">Nachrichtenstudio laden</button>
+        </div>
+        <div id="scenes"></div>
+      </section>
+      <section id="audioPanel" aria-labelledby="audioTitle">
+        <h2 id="audioTitle">Musik und Stimme</h2>
+        <div class="row">
+          <label>Musik hinzufügen <input id="music" type="file" accept=".mp3,.wav,.m4a,.aac,audio/*"></label>
+          <label>Stimme hinzufügen <input id="voice" type="file" accept=".mp3,.wav,.m4a,.aac,audio/*"></label>
+        </div>
+        <p id="audioStatus" role="status" hidden></p>
+        <div id="audio"></div>
+      </section>
+      <section id="bridgePanel" aria-labelledby="projectTitle" hidden>
+        <h2 id="projectTitle">AI Production Bridge</h2>
+        <p>Wähle die JSON-Datei und die dazugehörigen Medien mit den Dateinamen aus dem Auftrag.</p>
+        <p id="assetStatus" role="status" hidden></p>
+        <div class="row">
+          <label>Auftrag importieren <input id="import" type="file" accept=".json,application/json"></label>
+          <label>Medien für JSON auswählen <input id="assets" type="file" accept="image/*,video/*,.mp3,.wav,.m4a,.aac,audio/*" multiple></label>
+          <button id="save" type="button">Auftrag als JSON speichern</button>
+          <button id="enqueue" type="button" class="primary">Auftrag in Warteschlange</button>
+          <button id="runNext" type="button">Nächsten Auftrag rendern</button>
+        </div>
+        <div id="queue" aria-label="Renderwarteschlange"></div>
+      </section>
+    </form>
+  </main>
+  <template id="sceneCard">
+    <article>
+      <div class="row">
+        <h3 data-title></h3>
+        <button type="button" data-up>Nach oben</button>
+        <button type="button" data-remove>Entfernen</button>
+      </div>
+      <div class="row">
+        <label>Bild oder Video ersetzen <input type="file" accept="image/*,video/*" data-media></label>
+        <label>Dauer (Sek.) <input data-duration type="number" min="1" max="60" step=".1"></label>
+        <label>Bildanpassung <select data-fit><option value="contain">Ganzes Bild</option><option value="cover">Format füllen</option><option value="manual">Manuell</option></select></label>
+      </div>
+      <div data-manual class="row" hidden>
+        <label>Links / rechts <input data-x type="range" min="-1" max="1" step=".01"></label>
+        <label>Oben / unten <input data-y type="range" min="-1" max="1" step=".01"></label>
+        <label>Größe <input data-scale type="range" min=".25" max="3" step=".01"></label>
+      </div>
+      <details>
+        <summary>Texte, Ebenen und Effekte</summary>
+        <div class="row">
+          <label>Übergang <select data-transition><option value="cut">Schnitt</option><option value="fade">Aus Schwarz einblenden</option><option value="dissolve">Überblenden</option></select></label>
+          <label>Übergangsdauer (Sek.) <input data-fade type="number" min=".1" max="3" step=".1"></label>
+          <label>Effekt <select data-preset><option value="none">Ohne Effekt</option><option value="drift">Kamerafahrt</option><option value="cyber">Cyberglitch</option><option value="stage">Bühnenlicht und Rauch</option></select></label>
+          <label>Intensität <input data-intensity type="range" min="0" max="1" step=".01"></label>
+          <label class="inline"><input data-reactive type="checkbox"> Auf Musik reagieren</label>
+        </div>
+        <div data-texts></div>
+        <div data-layers></div>
+        <div data-rig></div>
+        <div class="row">
+          <button type="button" data-add-text>Text hinzufügen</button>
+          <label>Bildebene hinzufügen <input data-add-layer type="file" accept="image/*"></label>
+        </div>
+      </details>
+    </article>
+  </template>
+</body>
+</html>
