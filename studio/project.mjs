@@ -1,3 +1,5 @@
+import { validateRig } from './motion.mjs';
+
 export const version = 1;
 export const formats = ['9:16', '16:9', '1:1'];
 export const resolutions = [480, 720, 1080];
@@ -92,6 +94,7 @@ export function validate(data, assets) {
       number(item.end, field + '.end', 0, value.duration);
       requireValue(item.end > item.start, field, 'Ende muss nach dem Start liegen');
     });
+    if (value.rig !== undefined) validateRig(value.rig, path + '.rig', asset);
     object(value.effects, path + '.effects');
     choice(value.effects.preset, path + '.effects.preset', Object.keys(presets));
     number(value.effects.intensity, path + '.effects.intensity', 0, 1);

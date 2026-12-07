@@ -1,4 +1,5 @@
 import { mediaKind, position, presets, timeline } from './project.mjs';
+import { drawRig } from './motion.mjs';
 
 function background(ctx, width, height) {
   const gradient = ctx.createLinearGradient(0, 0, width, height);
@@ -114,10 +115,10 @@ export function renderer(canvas, project, media, onVideoError) {
   if (!ctx) throw new Error('Das Gerät konnte keine Zeichenfläche erstellen.');
   const { width, height } = canvas;
   const entries = timeline(project.scenes);
-  const previous = document.createElement('canvas');
-  previous.width = width;
-  previous.height = height;
-  const previousCtx = previous.getContext('2d', { alpha: false });
+  const previous = project.scenes.slice(1).some(scene => scene.transition.type === 'dissolve')
+    ? document.createElement('canvas') : null;
+  if (previous) { previous.width = width; previous.height = height; }
+  const previousCtx = previous?.getContext('2d', { alpha: false });
   let active = -1;
   let playing;
   let intake = true;
@@ -130,7 +131,7 @@ export function renderer(canvas, project, media, onVideoError) {
       const t = Math.min(scene.duration, time - entry.start);
       const incoming = media.backgrounds[index];
       if (animate && index !== active) {
-        if (active >= 0 && scene.transition.type === 'dissolve') previousCtx.drawImage(canvas, 0, 0);
+        if (active >= 0 && scene.transition.type === 'dissolve') previousCtx?.drawImage(canvas, 0, 0);
         playing?.pause();
         playing = incoming instanceof HTMLVideoElement ? incoming : null;
         if (playing) playing.play().catch(error => {
@@ -175,6 +176,7 @@ export function renderer(canvas, project, media, onVideoError) {
         ctx.drawImage(image, x, layer.y * (height - h), w, h);
         ctx.globalAlpha = 1;
       }
+      if (scene.rig) drawRig(ctx, scene.rig, media.images, t, signal, width, height);
       const visibleTexts = new Map();
       for (const text of scene.texts) {
         if (t < text.start || t >= text.end) continue;
@@ -186,7 +188,7 @@ export function renderer(canvas, project, media, onVideoError) {
       }
       if (scene.transition.type !== 'cut' && t < scene.transition.duration) {
         ctx.globalAlpha = Math.max(0, 1 - t / scene.transition.duration);
-        if (scene.transition.type === 'dissolve' && index > 0) ctx.drawImage(previous, 0, 0);
+        if (scene.transition.type === 'dissolve' && index > 0 && previousCtx) ctx.drawImage(previous, 0, 0);
         else {
           ctx.fillStyle = '#0c0811';
           ctx.fillRect(0, 0, width, height);
@@ -208,7 +210,7 @@ export function renderer(canvas, project, media, onVideoError) {
     close() {
       intake = false;
       playing?.pause();
-      previous.width = previous.height = 1;
+      if (previous) previous.width = previous.height = 1;
     },
   };
 }
@@ -255,7 +257,7 @@ export async function loadMedia(project, assets, dispose, signal) {
   const backgrounds = [];
   // Prepare one clip at a time to avoid starting all decoders concurrently on iPhone.
   for (const scene of project.scenes) {
-    for (const name of [scene.media, ...scene.layers.map(layer => layer.media)]) {
+    for (const name of [scene.media, ...scene.layers.map(layer => layer.media), ...Object.values(scene.rig?.parts ?? {})]) {
       if (name && mediaKind(assets.get(name)) === 'image' && !images.has(name)) {
         images.set(name, await load(new Image(), name, 'load'));
       }

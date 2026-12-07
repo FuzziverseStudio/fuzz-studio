@@ -8,15 +8,31 @@
   <script type="module" src="./studio.mjs"></script>
 </head>
 <body>
-  <header>
+  <header class="masthead">
+    <strong class="brand">FUZZYWARE<span> ENGINE</span></strong>
     <a href="../">Klassisches Studio</a>
-    <h1>Fuzzyware Visual Production Studio</h1>
   </header>
+  <nav class="modes" aria-label="Studiobereich">
+    <button id="mode-quick" type="button" aria-pressed="true">Quick Studio</button>
+    <button id="mode-pro" type="button" aria-pressed="false">Professional Studio</button>
+    <button id="mode-bridge" type="button" aria-pressed="false">AI Production Bridge</button>
+  </nav>
   <main>
-    <section aria-labelledby="outputTitle">
+    <section id="quickPanel" aria-labelledby="quickTitle">
+      <h1 id="quickTitle">Quick Studio</h1>
+      <div class="row">
+        <label>Bild oder Video wählen <input id="quickMedia" type="file" accept="image/*,video/*"></label>
+        <label>Audio hinzufügen <input id="quickAudio" type="file" accept=".mp3,.wav,.m4a,.aac,audio/*"></label>
+        <label>Produktionsvorlage <select id="quickTemplate"><option value="">Eigene Szene</option></select></label>
+        <button id="quickUse" type="button">Vorlage laden</button>
+      </div>
+      <label>Titel oder Schlagzeile <input id="quickHeadline" type="text" maxlength="180"></label>
+      <p id="quickStatus" role="status" hidden></p>
+    </section>
+    <section id="monitor" aria-labelledby="outputTitle">
       <h2 id="outputTitle">Vorschau und Export</h2>
       <canvas id="canvas" width="720" height="1280" aria-label="Videovorschau"></canvas>
-      <div class="row">
+      <div id="exportSettings" class="row" hidden>
         <label>Auflösung <select id="resolution"><option value="480">480p</option><option value="720" selected>720p</option><option value="1080">1080p</option></select></label>
         <label>Format <select id="format"><option>9:16</option><option>16:9</option><option>1:1</option></select></label>
       </div>
@@ -34,8 +50,10 @@
       </div>
     </section>
     <form id="editor">
-      <section aria-labelledby="sceneTitle">
-        <h2 id="sceneTitle">Szenen</h2>
+      <section id="scenePanel" aria-labelledby="sceneTitle" hidden>
+        <h2 id="sceneTitle">Szenen und Timeline</h2>
+        <div id="timeline" class="timeline" aria-label="Timeline"></div>
+        <div id="audioTimeline" class="audio-timeline" aria-label="Audio-Timeline"></div>
         <div class="row">
           <label>Bilder oder Videos hinzufügen <input id="addMedia" type="file" accept="image/*,video/*" multiple></label>
           <button type="button" id="addScene">Leere Szene hinzufügen</button>
@@ -43,7 +61,7 @@
         </div>
         <div id="scenes"></div>
       </section>
-      <section aria-labelledby="audioTitle">
+      <section id="audioPanel" aria-labelledby="audioTitle">
         <h2 id="audioTitle">Musik und Stimme</h2>
         <div class="row">
           <label>Musik hinzufügen <input id="music" type="file" accept=".mp3,.wav,.m4a,.aac,audio/*"></label>
@@ -52,15 +70,18 @@
         <p id="audioStatus" role="status" hidden></p>
         <div id="audio"></div>
       </section>
-      <section aria-labelledby="projectTitle">
-        <h2 id="projectTitle">Produktionsauftrag</h2>
+      <section id="bridgePanel" aria-labelledby="projectTitle" hidden>
+        <h2 id="projectTitle">AI Production Bridge</h2>
         <p>Wähle die JSON-Datei und die dazugehörigen Medien mit den Dateinamen aus dem Auftrag.</p>
         <p id="assetStatus" role="status" hidden></p>
         <div class="row">
           <label>Auftrag importieren <input id="import" type="file" accept=".json,application/json"></label>
           <label>Medien für JSON auswählen <input id="assets" type="file" accept="image/*,video/*,.mp3,.wav,.m4a,.aac,audio/*" multiple></label>
           <button id="save" type="button">Auftrag als JSON speichern</button>
+          <button id="enqueue" type="button" class="primary">Auftrag in Warteschlange</button>
+          <button id="runNext" type="button">Nächsten Auftrag rendern</button>
         </div>
+        <div id="queue" aria-label="Renderwarteschlange"></div>
       </section>
     </form>
   </main>
@@ -92,6 +113,7 @@
         </div>
         <div data-texts></div>
         <div data-layers></div>
+        <div data-rig></div>
         <div class="row">
           <button type="button" data-add-text>Text hinzufügen</button>
           <label>Bildebene hinzufügen <input data-add-layer type="file" accept="image/*"></label>

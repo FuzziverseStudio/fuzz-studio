@@ -20,6 +20,9 @@ export async function prepareAudio(project, assets, dispose, signal, exporting) 
     analyser.connect(target);
     dispose(() => target.stream.getTracks().forEach(track => track.stop()));
   }
+  const voice = context.createAnalyser();
+  voice.fftSize = 512;
+  const voiceWave = new Float32Array(voice.fftSize);
   const fft = new Uint8Array(analyser.frequencyBinCount);
   const wave = new Float32Array(analyser.fftSize);
   const sources = [];
@@ -45,6 +48,7 @@ export async function prepareAudio(project, assets, dispose, signal, exporting) 
       volume.gain.value = item.volume;
       source.connect(volume);
       volume.connect(master);
+      if (item.role === 'voice') volume.connect(voice);
       sources.push({ source, offset: item.start });
     }
   } catch (error) {
@@ -73,7 +77,9 @@ export async function prepareAudio(project, assets, dispose, signal, exporting) 
       bass /= count;
       if (bass > Math.max(.22, bassFloor * 1.55) && time - lastBeat > .3) lastBeat = time;
       bassFloor += (bass - bassFloor) * .06;
-      return { level, bass, beat: Math.max(0, 1 - (time - lastBeat) * 4) };
+      voice.getFloatTimeDomainData(voiceWave);
+      const voiceLevel = Math.min(1, Math.sqrt(voiceWave.reduce((sum, sample) => sum + sample * sample, 0) / voiceWave.length) * 4);
+      return { level, bass, voice: voiceLevel, beat: Math.max(0, 1 - (time - lastBeat) * 4) };
     },
   };
 }

@@ -1,14 +1,17 @@
-import { broadcast, dimensions, mediaKind, project, scene, validate } from './project.mjs';
-import { loadMedia, renderer } from './render.mjs';
-import { prepareAudio } from './audio.mjs';
-import { capture } from './record.mjs';
+import { broadcast, mediaKind, project, scene, timeline, validate } from './project.mjs';
+import { createProduction } from './production.mjs';
 import { audioDuration, audioPreview, inspectAudio } from './audio-file.mjs';
+import { prepareJob, writeJob } from './bridge.mjs';
+import { template, templates } from './templates.mjs';
 
 const $ = id => document.getElementById(id);
 const canvas = $('canvas');
 const assets = new Map();
 let model = project();
-let run;
+const queue = [];
+let activeJob;
+let selectedTemplate = '';
+let mode = 'quick';
 let result;
 let sharing = false;
 let projectLoad = 0;
@@ -96,7 +99,7 @@ function register(files) {
 }
 
 async function registerAudioFiles(files, role, report) {
-  if (!files.length || loadingAudio || run) return;
+  if (!files.length || loadingAudio || engine.busy) return;
   if (role && model.audio.length >= 8) throw new Error('Ein Projekt kann maximal acht Audiospuren enthalten.');
   if (role && mediaKind(files[0]) !== 'audio') throw new Error('Wähle eine Audiodatei im Format MP3, WAV, M4A oder AAC.');
   const pending = collectFiles(files);
@@ -128,6 +131,32 @@ function renderEditor() {
   $('resolution').value = model.export.resolution;
   $('format').value = model.export.format;
   const cards = $('scenes');
+  const lane = $('timeline');
+  lane.replaceChildren();
+  for (const [index, entry] of timeline(model.scenes).entries()) {
+    const control = button(`${index + 1} · ${entry.start.toFixed(1)}–${entry.end.toFixed(1)} s`, () => {
+      const card = cards.children[index];
+      card.scrollIntoView({ block: 'center', behavior: 'smooth' });
+      card.querySelector('[data-duration]').focus({ preventScroll: true });
+    });
+    control.setAttribute('aria-label', `Szene ${index + 1}, ${entry.start.toFixed(1)} bis ${entry.end.toFixed(1)} Sekunden`);
+    control.style.flexGrow = String(entry.scene.duration);
+    lane.append(control);
+  }
+  const audioLane = $('audioTimeline');
+  audioLane.replaceChildren();
+  const length = model.scenes.reduce((seconds, shot) => seconds + shot.duration, 0);
+  for (const item of model.audio) {
+    const track = document.createElement('span');
+    const start = Math.min(1, Math.max(0, item.start / length));
+    const duration = audioDuration(assets.get(item.media)) ?? length;
+    track.style.setProperty('--start', `${100 * start}%`);
+    track.style.setProperty('--length', `${100 * Math.max(0, Math.min(1 - start, duration / length))}%`);
+    track.textContent = `${item.role === 'voice' ? 'Stimme' : 'Musik'} · ${item.media} ab ${item.start} s`;
+    audioLane.append(track);
+  }
+  const primary = model.scenes[selectedTemplate === 'news' || selectedTemplate === 'breaking' ? 1 : 0] ?? model.scenes[0];
+  $('quickHeadline').value = primary.texts.find(text => text.position !== 'ticker')?.text ?? '';
   const opened = new Set([...cards.querySelectorAll('details')].map((item, index) => item.open ? index : -1));
   cards.replaceChildren();
   model.scenes.forEach((value, index) => {
@@ -200,6 +229,10 @@ function renderEditor() {
         field('Ende', 'number', layer.end, next => { layer.end = next; }, time),
         button('Ebene entfernen', () => changeArray(value.layers, i, renderEditor)));
     });
+    if (value.rig) row(part('rig'),
+      document.createTextNode(value.rig.profile),
+      field('Figurengröße', 'range', value.rig.size, next => { value.rig.size = next; }, { min: .1, max: .9, step: '.01' }),
+      field('Bewegungsintensität', 'range', value.rig.intensity, next => { value.rig.intensity = next; }, { min: 0, max: 1, step: '.01' }));
     part('add-layer').disabled = value.layers.length >= 6;
     part('add-layer').onchange = event => fileList(event.target, ([file]) => {
       if (!file) return;
@@ -219,7 +252,7 @@ function renderEditor() {
     const time = new Intl.NumberFormat('de', { minimumFractionDigits: 1, maximumFractionDigits: 1 }).format(duration || 0);
     label.textContent = `${item.role === 'music' ? 'Musik' : 'Stimme'} · ${item.media} · ${duration ? time + ' s' : 'Datei fehlt'}`;
     const play = button(audition.playing(item) ? 'Pause' : 'Abspielen', async () => {
-      if (run || !file) return;
+      if (engine.busy || !file) return;
       play.disabled = true;
       try {
         await audition.toggle(item, file);
@@ -240,7 +273,7 @@ function renderEditor() {
       audition.volume(item);
     };
     row(audio, label, play,
-      field('Start (Sek.)', 'number', item.start, next => { item.start = next; }, { min: 0, max: 179, step: '.1' }),
+      field('Start (Sek.)', 'number', item.start, next => { item.start = next; renderEditor(); }, { min: 0, max: 179, step: '.1' }),
       volume, button('Spur entfernen', () => {
         audition.reset(item);
         changeArray(model.audio, index, renderEditor);
@@ -278,6 +311,7 @@ $('broadcast').onclick = () => {
     !window.confirm('Das aktuelle Projekt durch das Nachrichtenstudio ersetzen?')) return;
   ++projectLoad;
   audition.reset();
+  selectedTemplate = 'news';
   model = broadcast();
   renderEditor();
   status('Nachrichtenstudio geladen. Bearbeite die Schlagzeile in Szene 2.');
@@ -292,12 +326,13 @@ $('import').onchange = async event => {
     let data;
     try { data = JSON.parse(await file.text()); }
     catch { throw new Error('Die Datei enthält kein gültiges JSON.'); }
-    if (sequence !== projectLoad || run) return;
-    validate(data);
+    if (sequence !== projectLoad || engine.busy) return;
+    const prepared = prepareJob(data);
     if (JSON.stringify(model) !== JSON.stringify(project()) &&
       !window.confirm('Das aktuelle Projekt durch den importierten Auftrag ersetzen?')) return;
     audition.reset();
-    model = data;
+    selectedTemplate = data.template ?? '';
+    model = prepared;
     renderEditor();
     status('Auftrag geladen. Wähle die zugehörigen Medien aus und starte die Vorschau.');
   } catch (error) {
@@ -306,9 +341,9 @@ $('import').onchange = async event => {
 };
 $('save').onclick = () => {
   try {
-    validate(model);
+    const snapshot = writeJob(model);
     const link = document.createElement('a');
-    link.href = URL.createObjectURL(new Blob([JSON.stringify(model, null, 2)], { type: 'application/json' }));
+    link.href = URL.createObjectURL(new Blob([JSON.stringify(snapshot, null, 2)], { type: 'application/json' }));
     link.download = 'fuzz-produktion.json';
     link.click();
     setTimeout(() => URL.revokeObjectURL(link.href), 30000);
@@ -318,23 +353,12 @@ $('save').onclick = () => {
 };
 
 function controls() {
-  $('editor').inert = Boolean(run);
-  for (const id of ['format', 'resolution']) $(id).disabled = Boolean(run);
-  for (const id of ['preview', 'export', 'music', 'voice', 'assets']) $(id).disabled = Boolean(run) || loadingAudio;
-  $('stop').disabled = !run || run.finishing;
+  $('editor').inert = engine.busy;
+  for (const id of ['format', 'resolution']) $(id).disabled = engine.busy;
+  for (const id of ['preview', 'export', 'quickMedia', 'quickAudio', 'quickUse', 'quickHeadline', 'music', 'voice', 'assets', 'enqueue']) $(id).disabled = engine.busy || loadingAudio;
+  $('stop').disabled = !engine.busy || engine.finishing;
   $('share').disabled = sharing;
-}
-
-function cleanup(session, message) {
-  if (run !== session) return;
-  run = null;
-  session.abort.abort();
-  cancelAnimationFrame(session.frame);
-  for (const callback of session.resources.reverse()) {
-    try { callback(); } catch (error) { console.warn(error); }
-  }
-  controls();
-  status(message);
+  $('runNext').disabled = engine.busy || loadingAudio || !queue.some(job => job.state === 'queued');
 }
 
 function display(file) {
@@ -348,99 +372,148 @@ function display(file) {
   if (old) URL.revokeObjectURL(old.url);
 }
 
-async function end(session, partial = false) {
-  if (run !== session || session.finishing) return;
-  if (!session.record) {
-    cleanup(session, partial ? 'Gestoppt.' : 'Vorschau beendet.');
-    return;
+const engine = createProduction(canvas, update => {
+  if (update.progress !== undefined) $('progress').value = update.progress;
+  status(update.message);
+  if (activeJob) {
+    activeJob.state = update.state;
+    activeJob.message = update.message;
+    if (update.progress !== undefined) activeJob.progress = update.progress;
+    if (update.file) {
+      activeJob.url = URL.createObjectURL(update.file);
+      activeJob.urlType = update.file.type.split('/')[1];
+    }
+    renderQueue();
   }
-  session.finishing = true;
-  cancelAnimationFrame(session.frame);
+  if (update.file) display(update.file);
   controls();
-  status('Video wird fertiggestellt …');
-  const timer = setTimeout(() => cleanup(session, 'Der Browser hat die Aufnahme nicht abgeschlossen. Versuche es mit 480p.'), 15000);
-  session.resources.push(() => clearTimeout(timer));
-  try {
-    session.visual.close();
-    session.audio?.pause();
-    const file = await session.record.finish();
-    if (run !== session || !file) return;
-    display(file);
-    cleanup(session, `${partial ? 'Teilvideo' : 'Video'} fertig · ${file.type.split('/')[1].toUpperCase()} · ${canvas.width} × ${canvas.height}`);
-  } catch (error) {
-    cleanup(session, `Export fehlgeschlagen. ${error.message}`);
-  }
-}
+});
 
-async function start(exporting) {
-  if (run || loadingAudio) return;
+function start(exporting) {
+  if (engine.busy || loadingAudio) return;
   audition.pause();
-  const session = { exporting, abort: new AbortController(), resources: [] };
-  const dispose = callback => session.resources.push(callback);
-  const fail = message => cleanup(session, message);
-  run = session;
-  controls();
-  $('progress').value = 0;
-  try {
-    const duration = validate(model, assets);
-    const signal = session.abort.signal;
-    if (exporting && document.hidden) throw new Error('Öffne das Studio im Vordergrund und starte erneut.');
-    if (exporting && (typeof canvas.captureStream !== 'function' || typeof MediaRecorder !== 'function')) {
-      throw new Error('Dieser Browser kann keine Videos aufnehmen. Öffne das Studio direkt in aktuellem Safari.');
-    }
-    $('output').pause();
-    status('Medien werden vorbereitet …');
-    const timer = setTimeout(() => fail('Die Medien konnten nicht rechtzeitig vorbereitet werden. Versuche kleinere Dateien.'), 45000);
-    dispose(() => clearTimeout(timer));
-    const [audio, loaded] = await Promise.all([
-      prepareAudio(model, assets, dispose, signal, exporting),
-      loadMedia(model, assets, dispose, signal),
-    ]);
-    if (run !== session) return;
-    clearTimeout(timer);
-    session.audio = audio;
-    const size = dimensions(model.export);
-    canvas.width = size.width;
-    canvas.height = size.height;
-    session.visual = renderer(canvas, model, loaded, name => fail(`Der Clip „${name}“ konnte nicht abgespielt werden.`));
-    dispose(() => session.visual.close());
-    session.visual.draw(0, undefined, false);
-    if (exporting) session.record = capture(canvas, audio?.track, model.export.resolution, dispose, fail);
-    audio?.start();
-    const started = performance.now();
-    let last = -Infinity;
-    function frame() {
-      if (run !== session || session.finishing) return;
-      try {
-        const elapsed = Math.min(duration, audio ? audio.time() : (performance.now() - started) / 1000);
-        const wallTime = (performance.now() - started) / 1000;
-        if (wallTime > duration + 5) throw new Error('Die Audiowiedergabe ist stehen geblieben.');
-        session.visual.draw(elapsed, audio?.sample(elapsed));
-        if (elapsed - last >= .25 || elapsed >= duration) {
-          $('progress').value = elapsed / duration;
-          status(`${exporting ? 'Export' : 'Vorschau'} ${elapsed.toFixed(1)} / ${duration.toFixed(1)} s`);
-          last = elapsed;
-        }
-        if (elapsed >= duration) void end(session);
-        else session.frame = requestAnimationFrame(frame);
-      } catch (error) {
-        fail(`Darstellung unterbrochen. ${error.message}`);
-      }
-    }
-    frame();
-  } catch (error) {
-    fail(error.message);
-  }
+  $('output').pause();
+  return engine.start(model, assets, { exporting });
 }
 
 $('preview').onclick = () => { void start(false); };
 $('export').onclick = () => { void start(true); };
-$('stop').onclick = () => { if (run) void end(run, true); };
+$('stop').onclick = () => engine.stop();
 document.addEventListener('visibilitychange', () => {
-  if (document.hidden) audition.pause();
-  if (document.hidden && run?.exporting && !run.finishing) cleanup(run,
-    'Export unterbrochen. Lass das Studio im Vordergrund und starte erneut.');
+  if (!document.hidden) return;
+  audition.pause();
+  engine.interrupt();
 });
+function selectMode(next) {
+  mode = next;
+  for (const id of ['quick', 'pro', 'bridge']) $(`mode-${id}`).setAttribute('aria-pressed', String(mode === id));
+  $('quickPanel').hidden = mode !== 'quick';
+  $('scenePanel').hidden = mode !== 'pro';
+  $('exportSettings').hidden = mode !== 'pro';
+  $('audioPanel').hidden = mode === 'bridge';
+  $('bridgePanel').hidden = mode !== 'bridge';
+}
+for (const id of ['quick', 'pro', 'bridge']) $(`mode-${id}`).onclick = () => selectMode(id);
+for (const [id, label] of Object.entries(templates)) $('quickTemplate').add(new Option(label, id));
+
+function primaryScene() {
+  return model.scenes[selectedTemplate === 'news' || selectedTemplate === 'breaking' ? 1 : 0] ?? model.scenes[0];
+}
+function quickStatus(message) { localStatus('quickStatus', message); }
+$('quickMedia').onchange = event => fileList(event.target, ([file]) => {
+  if (!file) return;
+  if (!['image', 'video'].includes(mediaKind(file))) throw new Error('Wähle ein Bild oder Video.');
+  register([file]);
+  primaryScene().media = file.name;
+  quickStatus(`„${file.name}“ ausgewählt.`);
+  renderEditor();
+}, quickStatus);
+$('quickAudio').onchange = event => fileList(event.target, files => registerAudioFiles(files, 'music', quickStatus), quickStatus);
+$('quickUse').onclick = () => {
+  const name = $('quickTemplate').value;
+  if (!name) return quickStatus('Wähle zuerst eine Produktionsvorlage.');
+  const current = primaryScene();
+  const next = template(name);
+  if (model.scenes.length > 1 && !window.confirm('Die Szenen durch die Produktionsvorlage ersetzen?')) return;
+  next.audio = model.audio;
+  next.scenes[name === 'news' || name === 'breaking' ? 1 : 0].media = current.media;
+  selectedTemplate = name;
+  model = next;
+  renderEditor();
+  quickStatus(`${templates[name]} geladen.`);
+};
+$('quickHeadline').onchange = event => {
+  const shot = primaryScene();
+  const title = shot.texts.find(item => item.position !== 'ticker');
+  const text = event.target.value.trim();
+  if (title && text) title.text = text;
+  else if (title) shot.texts.splice(shot.texts.indexOf(title), 1);
+  else if (text) shot.texts.push({ text, start: 0, end: shot.duration, position: 'top' });
+  renderEditor();
+};
+
+function renderQueue() {
+  const list = $('queue');
+  list.replaceChildren();
+  for (const [index, job] of queue.entries()) {
+    const detail = document.createElement('span');
+    detail.textContent = `${job.name} · ${job.message}`;
+    const remove = button('Auftrag entfernen', () => {
+      if (job.url) URL.revokeObjectURL(job.url);
+      queue.splice(index, 1);
+      renderQueue();
+      controls();
+    });
+    remove.disabled = job === activeJob;
+    const elements = [detail, remove];
+    if (job.url) {
+      const link = document.createElement('a');
+      link.href = job.url;
+      link.download = `${job.name}.${job.urlType}`;
+      link.textContent = 'Ergebnis herunterladen';
+      elements.push(link);
+    }
+    if (job === activeJob) {
+      const progress = document.createElement('progress');
+      progress.max = 1;
+      progress.value = job.progress;
+      progress.setAttribute('aria-label', 'Auftragsfortschritt');
+      elements.push(progress);
+    }
+    row(list, ...elements);
+  }
+}
+let jobNumber = 0;
+$('enqueue').onclick = () => {
+  try {
+    if (queue.length >= 5) throw new Error('Entferne zuerst einen Auftrag aus der Warteschlange.');
+    validate(model);
+    queue.push({ name: `Auftrag ${++jobNumber}`, project: structuredClone(model), state: 'queued',
+      message: 'Wartet', progress: 0 });
+    renderQueue();
+    controls();
+    localStatus('assetStatus', 'Auftrag in Warteschlange. Wähle die Medien und rendere den nächsten Auftrag.');
+  } catch (error) { localStatus('assetStatus', error.message); }
+};
+$('runNext').onclick = async () => {
+  if (engine.busy || loadingAudio) return;
+  const job = queue.find(candidate => candidate.state === 'queued');
+  if (!job) return;
+  try {
+    validate(job.project, assets);
+  } catch (error) {
+    job.message = error.message;
+    renderQueue();
+    return;
+  }
+  activeJob = job;
+  audition.pause();
+  $('output').pause();
+  await engine.start(job.project, new Map(assets));
+  activeJob = null;
+  renderQueue();
+  controls();
+};
 $('share').onclick = async () => {
   if (!result || sharing) return;
   const data = { files: [result.file] };
@@ -462,4 +535,5 @@ $('share').onclick = async () => {
 };
 $('output').onerror = () => status('Der Browser kann dieses Video nicht abspielen. Die Datei bleibt zum Download verfügbar.');
 renderEditor();
+selectMode('quick');
 controls();

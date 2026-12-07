@@ -21,3 +21,10 @@ Die App bevorzugt MP4 und nutzt je nach Browser WebM als Rückfall. Ob iOS einen
 - [Entwicklungsberichte und Geräteprüfung](docs/phase-2.md)
 - [Neural Fuzz Bridge und vollständige Beispiele](docs/produktionsformat-v1.md)
 - [FuzzMotion-Machbarkeitsstudie](docs/fuzzmotion-studie.md)
+
+## Phase 3 · Operation Evolution
+
+Das neue Studio bietet Quick Studio, Professional Studio und die AI Production Bridge. Der klassische Einstieg bleibt unter `/` verfügbar.
+
+- [Bestandsaufnahme, Entwicklungsplan und Freigabestand](docs/phase-3.md)
+- [Bridge 2.0, JSON-Beispiele und lokaler Headless-Runner](docs/bridge-v2.md)

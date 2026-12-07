@@ -36,11 +36,32 @@ test('Produktionsformat, Auflösung und Bildposition', async () => {
   assert.throws(() => validate(data), /Ende muss nach dem Start/);
 });
 
+test('Bridge 2, automatische Szenen und wiederverwendbare Rigs', async () => {
+  const { prepareJob, writeJob } = await import('../studio/bridge.mjs');
+  const { motionPose } = await import('../studio/motion.mjs');
+  const { template, templates } = await import('../studio/templates.mjs');
+  const { validate } = await import('../studio/project.mjs');
+  for (const key of Object.keys(templates)) assert.ok(validate(template(key)) >= 1);
+  const sequence = prepareJob({ version: 2, assets: { intro: 'intro.webp' },
+    sequence: ['intro', 'hintergrund.mp4'], subtitles: [{ text: 'Über den Schnitt', start: 4, end: 6 }] });
+  assert.equal(sequence.scenes[0].media, 'intro.webp');
+  assert.equal(sequence.scenes[0].texts[0].end, 5);
+  assert.equal(sequence.scenes[1].texts[0].start, 0);
+  assert.throws(() => prepareJob({ version: 2, sequence: ['https://bild.example/a.png'] }), /Dateiname/);
+  const rig = { profile: 'Nyx', x: .5, y: .5, size: .6, intensity: 1, parts: { head: 'kopf.png' } };
+  const imported = prepareJob({ version: 2, characters: { nyx: rig }, scenes: [{ character: 'nyx' }, { character: 'nyx' }] });
+  assert.deepEqual(prepareJob(writeJob(imported)), imported);
+  assert.deepEqual(imported.scenes[1].rig, rig);
+  assert.ok(motionPose(1, rig, { voice: .7 }).mouth > motionPose(1, rig, { voice: 0 }).mouth);
+  assert.notEqual(motionPose(.2, rig, {}).head, motionPose(2, rig, {}).head);
+  assert.equal(motionPose(2.6, rig, {}).blink, true);
+});
+
 test('Studio im Browser', async t => {
   const { project, scene } = await import('../studio/project.mjs');
   const temporary = await mkdtemp(join(tmpdir(), 'fuzz-studio-'));
   t.after(() => rm(temporary, { recursive: true, force: true }));
-  const files = ['index.html', 'studio.css', 'studio.mjs', 'audio-file.mjs', 'project.mjs', 'render.mjs', 'audio.mjs', 'record.mjs'];
+  const files = ['index.html', 'studio.css', 'studio.mjs', 'audio-file.mjs', 'project.mjs', 'render.mjs', 'audio.mjs', 'record.mjs', 'production.mjs', 'bridge.mjs', 'templates.mjs', 'motion.mjs'];
   const contents = new Map(await Promise.all(files.map(async file => [file, await readFile(join(__dirname, '../studio', file))])));
   const server = createServer((request, response) => {
     const file = request.url === '/studio/' ? 'index.html' : request.url.replace(/^\/studio\//, '');
@@ -80,6 +101,7 @@ test('Studio im Browser', async t => {
   }
 
   async function upload(page, data) {
+    await page.locator('#mode-bridge').click();
     await page.locator('#import').setInputFiles({
       name: 'auftrag.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify(data)),
     });
@@ -127,6 +149,7 @@ test('Studio im Browser', async t => {
       { name: 'musik.wav', mimeType: 'application/octet-stream', buffer: await readFile(music) },
     ]);
     await status(page, '5 Medien ausgewählt');
+    await page.locator('#mode-pro').click();
     assert.match(await page.locator('#audio').innerText(), /stimme.wav · 2,0 s/);
     await page.locator('#export').click();
     await status(page, 'Video fertig');
@@ -170,6 +193,7 @@ test('Studio im Browser', async t => {
 
   await t.test('iOS-nahe Dateiauswahl ohne Audio-MIME, Dauer, Play/Pause und Tonversatz im MP4', async subtest => {
     const page = await open(subtest);
+    await page.locator('#mode-pro').click();
     const encodings = [
       ['MP3', 'libmp3lame', '', 'mp3'],
       ['WAV', 'pcm_s16le', 'application/octet-stream', 'wav'],
@@ -221,6 +245,7 @@ test('Studio im Browser', async t => {
     data.scenes[0].effects = { preset: 'drift', intensity: .6, reactive: false };
     await upload(page, data);
     await status(page, 'Auftrag geladen');
+    await page.locator('#mode-pro').click();
     assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true);
     for (const [resolution, format, width, height] of [[720, '9:16', 720, 1280], [1080, '16:9', 1920, 1080]]) {
       await page.locator('#resolution').selectOption(String(resolution));
@@ -234,6 +259,38 @@ test('Studio im Browser', async t => {
     }
   });
 
+  await t.test('Quick Studio, lokaler Version-2-Auftrag und Ergebnis der Warteschlange', async subtest => {
+    const page = await open(subtest);
+    assert.ok(await page.locator('#quickPanel').isVisible());
+    assert.equal(await page.locator('#resolution').isVisible(), false);
+    await page.locator('#quickTemplate').selectOption('reel');
+    await page.locator('#quickUse').click();
+    await status(page, 'Instagram Reel geladen');
+    page.once('dialog', dialog => dialog.accept());
+    await upload(page, {
+      version: 2, export: { resolution: 480, format: '1:1' },
+      scenes: [{ duration: 1.1, character: 'test' }],
+      characters: { test: { profile: 'Fuzzy', parts: { head: 'head.png', eyes: 'eyes.png' }, x: .5, y: .5, size: .6, intensity: 1 } },
+      subtitles: [{ text: 'Rig-Test', start: 0, end: 1.1 }],
+    });
+    await status(page, 'Auftrag geladen');
+    await page.locator('#enqueue').click();
+    await page.locator('#runNext').click();
+    await page.waitForFunction(() => document.querySelector('#queue').textContent.includes('head.png“ fehlt'));
+    await page.locator('#assets').setInputFiles([
+      { name: 'head.png', mimeType: 'image/png', buffer: await readFile(still) },
+      { name: 'eyes.png', mimeType: 'image/png', buffer: await readFile(overlay) },
+    ]);
+    await status(page, '2 Medien ausgewählt');
+    await page.locator('#runNext').click();
+    await status(page, 'Video fertig');
+    const link = page.getByRole('link', { name: 'Ergebnis herunterladen' });
+    await link.waitFor();
+    assert.match(await link.getAttribute('download'), /Auftrag 1[.]mp4/);
+    const { metadata } = await download(page, 'mp4', 'queue.mp4');
+    assert.ok(Number(metadata.streams[0].nb_read_frames) > 4);
+  });
+
   await t.test('Nachrichtenstudio und Editor, WebM-Rückfall sowie Stoppen', async subtest => {
     const page = await open(subtest, () => {
       const Native = MediaRecorder;
@@ -244,6 +301,7 @@ test('Studio im Browser', async t => {
         }
       };
     });
+    await page.locator('#mode-pro').click();
     await page.locator('#broadcast').click();
     await status(page, 'Nachrichtenstudio geladen');
     assert.equal(await page.locator('#scenes article').count(), 3);
@@ -256,6 +314,7 @@ test('Studio im Browser', async t => {
     await card.getByLabel('Dauer (Sek.)', { exact: true }).press('Tab');
     await page.locator('#resolution').selectOption('480');
     await page.locator('#format').selectOption('16:9');
+    await page.locator('#mode-bridge').click();
     const exportJson = page.waitForEvent('download');
     await page.locator('#save').click();
     const jsonFile = await exportJson;
@@ -263,6 +322,7 @@ test('Studio im Browser', async t => {
     assert.equal(saved.scenes[1].texts[0].text, 'Testschlagzeile');
     assert.equal(saved.scenes[1].texts[0].end, 2);
     assert.equal(saved.satire, true);
+    assert.equal(saved.version, 2);
     await page.locator('#export').click();
     await page.waitForFunction(() => document.querySelector('#progress').value > .07);
     await page.locator('#stop').click();
