@@ -1,0 +1,24 @@
+{
+  "kind": "fuzz-script",
+  "version": 1,
+  "template": "shorts",
+  "scenes": [
+    {
+      "media": "fuzzy-original.png", "duration": 3,
+      "cues": [
+        { "type": "energy", "start": 1, "end": 3, "intensity": 0.8 },
+        { "type": "glitch", "start": 2.2, "end": 3, "intensity": 0.8 }
+      ],
+      "sounds": [{ "id": "energy", "at": 2.1 }]
+    },
+    {
+      "media": "lord-fuzzy-original.png", "duration": 3, "reaction": true,
+      "cues": [
+        { "type": "lightning", "start": 0, "end": 1, "intensity": 0.65 },
+        { "type": "flash", "start": 0, "end": 0.35, "intensity": 0.45 }
+      ],
+      "sounds": [{ "id": "impact", "at": 0.05 }],
+      "outro": "LORD FUZZY"
+    }
+  ]
+}
