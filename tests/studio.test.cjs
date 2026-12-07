@@ -1,0 +1,222 @@
+const assert = require('node:assert/strict');
+const { execFileSync } = require('node:child_process');
+const { mkdtemp, readFile, rm } = require('node:fs/promises');
+const { createServer } = require('node:http');
+const { tmpdir } = require('node:os');
+const { join } = require('node:path');
+const { test } = require('node:test');
+const { chromium } = require('playwright');
+
+test('Produktionsformat, Auflösung und Bildposition', async () => {
+  const { broadcast, dimensions, position, project, scene, timeline, validate } = await import('../studio/project.mjs');
+  const expected = { 480: 854, 720: 1280, 1080: 1920 };
+  for (const [resolution, long] of Object.entries(expected)) {
+    const short = Number(resolution);
+    assert.deepEqual(dimensions({ resolution: short, format: '9:16' }), { width: short, height: long });
+    assert.deepEqual(dimensions({ resolution: short, format: '16:9' }), { width: long, height: short });
+    assert.deepEqual(dimensions({ resolution: short, format: '1:1' }), { width: short, height: short });
+  }
+  assert.deepEqual(position(100, 50, 100, 100, 'contain'), [0, 25, 100, 50]);
+  assert.deepEqual(position(100, 50, 100, 100, 'cover'), [-50, 0, 200, 100]);
+  assert.deepEqual(position(100, 50, 100, 100, 'manual', .5, -.5, .5), [50, 12.5, 50, 25]);
+  assert.equal(validate(broadcast()), 16);
+  for (const fixture of ['fuzzbroadcast-demo', 'neural-fuzz-produktion']) {
+    const input = JSON.parse(await readFile(join(__dirname, '../examples', fixture + '.json'), 'utf8'));
+    assert.ok(validate(input) > 0);
+  }
+  assert.deepEqual(timeline([scene(), scene()]).map(item => [item.start, item.end]), [[0, 5], [5, 10]]);
+  const data = project();
+  assert.throws(() => validate({ ...data, version: 2 }), /version/);
+  data.scenes[0].media = 'fehlend.png';
+  assert.throws(() => validate(data, new Map()), /fehlt/);
+  data.scenes[0].media = '../privat.png';
+  assert.throws(() => validate(data), /lokalen Dateinamen/);
+  data.scenes[0].media = null;
+  data.scenes[0].texts.push({ start: 2, end: 1, position: 'top', text: 'Hallo' });
+  assert.throws(() => validate(data), /Ende muss nach dem Start/);
+});
+
+test('Studio im Browser', async t => {
+  const { project, scene } = await import('../studio/project.mjs');
+  const temporary = await mkdtemp(join(tmpdir(), 'fuzz-studio-'));
+  t.after(() => rm(temporary, { recursive: true, force: true }));
+  const files = ['index.html', 'studio.css', 'studio.mjs', 'project.mjs', 'render.mjs', 'audio.mjs', 'record.mjs'];
+  const contents = new Map(await Promise.all(files.map(async file => [file, await readFile(join(__dirname, '../studio', file))])));
+  const server = createServer((request, response) => {
+    const file = request.url === '/studio/' ? 'index.html' : request.url.replace(/^\/studio\//, '');
+    const contentsType = { html: 'text/html', css: 'text/css', mjs: 'text/javascript' }[file.split('.').at(-1)];
+    if (!contents.has(file)) { response.writeHead(404).end(); return; }
+    response.writeHead(200, { 'content-type': contentsType }).end(contents.get(file));
+  });
+  await new Promise(resolve => server.listen(0, '127.0.0.1', resolve));
+  t.after(() => new Promise(resolve => server.close(resolve)));
+  const browser = await chromium.launch({ executablePath: process.env.BROWSER_BIN });
+  t.after(() => browser.close());
+
+  const generate = (name, args) => {
+    const path = join(temporary, name);
+    execFileSync('ffmpeg', ['-v', 'error', ...args, path]);
+    return path;
+  };
+  const still = generate('bild.png', ['-f', 'lavfi', '-i', 'color=red:s=120x60:d=1', '-frames:v', '1']);
+  const overlay = generate('ebene.png', ['-f', 'lavfi', '-i', 'color=lime:s=60x60:d=1', '-frames:v', '1']);
+  const clip = generate('clip.mp4', ['-f', 'lavfi', '-i', 'color=blue:s=120x60:d=2', '-c:v', 'libx264', '-pix_fmt', 'yuv420p']);
+  const voice = generate('stimme.wav', ['-f', 'lavfi', '-i', 'sine=frequency=440:duration=2']);
+  const music = generate('musik.wav', ['-f', 'lavfi', '-i', 'sine=frequency=110:duration=4']);
+
+  async function open(subtest, setup) {
+    const page = await browser.newPage({ viewport: { width: 390, height: 844 }, isMobile: true });
+    subtest.after(() => page.close());
+    const errors = [];
+    page.on('pageerror', error => errors.push(error.message));
+    subtest.after(() => assert.deepEqual(errors, []));
+    if (setup) await page.addInitScript(setup);
+    await page.goto(`http://127.0.0.1:${server.address().port}/studio/`);
+    return page;
+  }
+
+  async function status(page, message) {
+    await page.waitForFunction(text => document.querySelector('#status').textContent.includes(text), message, { timeout: 10000 });
+  }
+
+  async function upload(page, data) {
+    await page.locator('#import').setInputFiles({
+      name: 'auftrag.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify(data)),
+    });
+  }
+
+  async function download(page, expectedContainer, name) {
+    const event = page.waitForEvent('download');
+    await page.locator('#download').click();
+    const file = await event;
+    assert.equal(file.suggestedFilename(), 'Fuzz_Studio.' + expectedContainer);
+    const path = join(temporary, name);
+    await file.saveAs(path);
+    const metadata = JSON.parse(execFileSync('ffprobe', ['-v', 'error', '-count_frames', '-show_streams', '-show_format', '-of', 'json', path]));
+    assert.ok(metadata.format.format_name.split(',').includes(expectedContainer));
+    return { path, metadata };
+  }
+
+  await t.test('Bild, Video, Ebenen, Texte, Übergang und zwei gemischte Audiospuren als MP4', async subtest => {
+    const page = await open(subtest, () => {
+      Object.defineProperty(navigator, 'canShare', { value: () => true });
+      Object.defineProperty(navigator, 'share', { value: async ({ files }) => {
+        if (!navigator.userActivation.isActive) throw new Error('Direkte Benutzergeste fehlt');
+        window.sharedType = files[0].type;
+      } });
+    });
+    const data = project();
+    data.export = { resolution: 480, format: '1:1' };
+    data.scenes = [
+      { ...scene('bild.png'), duration: 1.3, texts: [{ text: 'Bild', start: 0, end: 1.3, position: 'top' }],
+        layers: [{ media: 'ebene.png', x: .1, y: .1, width: .3, opacity: 1, start: 0, end: 1.3 }] },
+      { ...scene('clip.mp4'), duration: 1.3, transition: { type: 'dissolve', duration: .3 },
+        effects: { preset: 'cyber', intensity: .4, reactive: true } },
+    ];
+    data.audio = [{ media: 'musik.wav', role: 'music', start: 0, volume: .6 },
+      { media: 'stimme.wav', role: 'voice', start: .7, volume: .9 } ];
+    await upload(page, data);
+    await status(page, 'Auftrag geladen');
+    await page.locator('#export').click();
+    await status(page, 'bild.png“ fehlt');
+    await page.locator('#assets').setInputFiles([still, clip, voice, music, overlay]);
+    await page.locator('#export').click();
+    await status(page, 'Video fertig');
+    const { path, metadata } = await download(page, 'mp4', 'studio.mp4');
+    const video = metadata.streams.find(stream => stream.codec_type === 'video');
+    const audio = metadata.streams.find(stream => stream.codec_type === 'audio');
+    assert.equal(video.width, 480);
+    assert.equal(video.height, 480);
+    assert.ok(Number(video.nb_read_frames) >= 20);
+    assert.ok(Number(metadata.format.duration) > 2.4 && Number(metadata.format.duration) < 3.1);
+    assert.ok(audio);
+    function pixel(seconds, x, y) {
+      return execFileSync('ffmpeg', ['-v', 'error', '-ss', seconds, '-i', path,
+        '-vf', `format=rgb24,crop=1:1:${x}:${y}`, '-frames:v', '1', '-f', 'rawvideo', '-']);
+    }
+    const [redA, , blueA] = pixel('0.7', 240, 240);
+    const [redB, , blueB] = pixel('2.1', 240, 240);
+    const [redL, greenL] = pixel('0.7', 55, 160);
+    assert.ok(redA > blueA + 100);
+    assert.ok(blueB > redB + 100);
+    assert.ok(greenL > redL + 100);
+    const wave = execFileSync('ffmpeg', ['-v', 'error', '-ss', '0.9', '-t', '0.5', '-i', path,
+      '-map', '0:a:0', '-ac', '1', '-ar', '16000', '-f', 's16le', '-']);
+    for (const frequency of [110, 440]) {
+      let real = 0;
+      let imag = 0;
+      for (let i = 0; i < wave.length / 2; i++) {
+        const phase = i * 2 * Math.PI * frequency / 16000;
+        const sample = wave.readInt16LE(i * 2) / 32768;
+        real += sample * Math.cos(phase);
+        imag += sample * Math.sin(phase);
+      }
+      assert.ok(Math.hypot(real, imag) / (wave.length / 2) > .01, `${frequency} Hz in exportiertem Ton`);
+    }
+    await page.locator('#share').click();
+    await status(page, 'Teilen-Menü abgeschlossen');
+    assert.equal(await page.evaluate(() => window.sharedType), 'video/mp4');
+    await page.locator('#export').click();
+    await status(page, 'Video fertig');
+  });
+
+  await t.test('720p im Hochformat und 1080p im Querformat als echte MP4', async subtest => {
+    const page = await open(subtest);
+    const data = project();
+    data.scenes[0].duration = 1.2;
+    data.scenes[0].effects = { preset: 'drift', intensity: .6, reactive: false };
+    await upload(page, data);
+    await status(page, 'Auftrag geladen');
+    assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true);
+    for (const [resolution, format, width, height] of [[720, '9:16', 720, 1280], [1080, '16:9', 1920, 1080]]) {
+      await page.locator('#resolution').selectOption(String(resolution));
+      await page.locator('#format').selectOption(format);
+      await page.locator('#export').click();
+      await status(page, 'Video fertig');
+      const { metadata } = await download(page, 'mp4', 'studio-' + resolution + '.mp4');
+      const video = metadata.streams[0];
+      assert.deepEqual([video.width, video.height], [width, height]);
+      assert.ok(Number(video.nb_read_frames) > 4);
+    }
+  });
+
+  await t.test('Nachrichtenstudio und Editor, WebM-Rückfall sowie Stoppen', async subtest => {
+    const page = await open(subtest, () => {
+      const Native = MediaRecorder;
+      window.MediaRecorder = class extends Native {
+        start() {
+          if (this.mimeType.startsWith('video/mp4')) throw new DOMException('Test', 'NotSupportedError');
+          super.start();
+        }
+      };
+    });
+    await page.locator('#broadcast').click();
+    await status(page, 'Nachrichtenstudio geladen');
+    assert.equal(await page.locator('#scenes article').count(), 3);
+    const card = page.locator('#scenes article').nth(1);
+    await card.locator('summary').click();
+    await card.getByLabel('Text', { exact: true }).first().fill('Testschlagzeile');
+    await card.getByLabel('Bildanpassung').selectOption('manual');
+    assert.ok(await card.locator('[data-manual]').isVisible());
+    await card.getByLabel('Dauer (Sek.)', { exact: true }).fill('2');
+    await card.getByLabel('Dauer (Sek.)', { exact: true }).press('Tab');
+    await page.locator('#resolution').selectOption('480');
+    await page.locator('#format').selectOption('16:9');
+    const exportJson = page.waitForEvent('download');
+    await page.locator('#save').click();
+    const jsonFile = await exportJson;
+    const saved = JSON.parse(await readFile(await jsonFile.path(), 'utf8'));
+    assert.equal(saved.scenes[1].texts[0].text, 'Testschlagzeile');
+    assert.equal(saved.scenes[1].texts[0].end, 2);
+    assert.equal(saved.satire, true);
+    await page.locator('#export').click();
+    await page.waitForFunction(() => document.querySelector('#progress').value > .07);
+    await page.locator('#stop').click();
+    await status(page, 'Teilvideo fertig · WEBM');
+    const { metadata } = await download(page, 'webm', 'teil.webm');
+    const video = metadata.streams.find(stream => stream.codec_type === 'video');
+    assert.equal(video.width, 854);
+    assert.equal(video.height, 480);
+    assert.ok(Number(video.nb_read_frames) > 2);
+  });
+});
