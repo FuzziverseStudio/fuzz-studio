@@ -8,6 +8,13 @@ export const presets = {
   stage: { zoom: .12, pan: .2, parallax: .32, glitch: .08, particles: .4, smoke: .65, light: .7 },
 };
 
+export function mediaKind(file) {
+  // iOS document providers can omit the type or use a generic container type.
+  if (/\.(mp3|wav|m4a|aac)$/i.test(file.name)) return 'audio';
+  const kind = file.type.split('/')[0];
+  return ['audio', 'image', 'video'].includes(kind) ? kind : null;
+}
+
 export function scene(media = null) {
   return { media, duration: 5, fit: 'contain', x: 0, y: 0, scale: 1,
     transition: { type: 'cut', duration: .5 }, texts: [], layers: [],
@@ -40,7 +47,7 @@ export function validate(data, assets) {
     if (!assets) return;
     const file = assets.get(name);
     requireValue(file, path, `„${name}“ fehlt. Wähle die Datei unter „Medien für JSON auswählen“`);
-    requireValue(types.some(type => file.type.startsWith(type + '/')), path, `„${name}“ muss vom Typ ${types.join(' oder ')} sein`);
+    requireValue(types.includes(mediaKind(file)), path, `„${name}“ muss vom Typ ${types.join(' oder ')} sein`);
   }
   object(data, 'Auftrag');
   choice(data.version, 'version', [version]);

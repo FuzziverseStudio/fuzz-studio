@@ -40,7 +40,7 @@ test('Studio im Browser', async t => {
   const { project, scene } = await import('../studio/project.mjs');
   const temporary = await mkdtemp(join(tmpdir(), 'fuzz-studio-'));
   t.after(() => rm(temporary, { recursive: true, force: true }));
-  const files = ['index.html', 'studio.css', 'studio.mjs', 'project.mjs', 'render.mjs', 'audio.mjs', 'record.mjs'];
+  const files = ['index.html', 'studio.css', 'studio.mjs', 'audio-file.mjs', 'project.mjs', 'render.mjs', 'audio.mjs', 'record.mjs'];
   const contents = new Map(await Promise.all(files.map(async file => [file, await readFile(join(__dirname, '../studio', file))])));
   const server = createServer((request, response) => {
     const file = request.url === '/studio/' ? 'index.html' : request.url.replace(/^\/studio\//, '');
@@ -119,7 +119,15 @@ test('Studio im Browser', async t => {
     await status(page, 'Auftrag geladen');
     await page.locator('#export').click();
     await status(page, 'bild.png“ fehlt');
-    await page.locator('#assets').setInputFiles([still, clip, voice, music, overlay]);
+    await page.locator('#assets').setInputFiles([
+      { name: 'bild.png', mimeType: 'image/png', buffer: await readFile(still) },
+      { name: 'clip.mp4', mimeType: 'video/mp4', buffer: await readFile(clip) },
+      { name: 'ebene.png', mimeType: 'image/png', buffer: await readFile(overlay) },
+      { name: 'stimme.wav', mimeType: '', buffer: await readFile(voice) },
+      { name: 'musik.wav', mimeType: 'application/octet-stream', buffer: await readFile(music) },
+    ]);
+    await status(page, '5 Medien ausgewählt');
+    assert.match(await page.locator('#audio').innerText(), /stimme.wav · 2,0 s/);
     await page.locator('#export').click();
     await status(page, 'Video fertig');
     const { path, metadata } = await download(page, 'mp4', 'studio.mp4');
@@ -158,6 +166,52 @@ test('Studio im Browser', async t => {
     assert.equal(await page.evaluate(() => window.sharedType), 'video/mp4');
     await page.locator('#export').click();
     await status(page, 'Video fertig');
+  });
+
+  await t.test('iOS-nahe Dateiauswahl ohne Audio-MIME, Dauer, Play/Pause und Tonversatz im MP4', async subtest => {
+    const page = await open(subtest);
+    const encodings = [
+      ['MP3', 'libmp3lame', '', 'mp3'],
+      ['WAV', 'pcm_s16le', 'application/octet-stream', 'wav'],
+      ['M4A', 'aac', 'video/mp4', 'ipod'],
+      ['AAC', 'aac', '', 'adts'],
+    ];
+    for (const [extension, codec, mimeType, format] of encodings) {
+      const file = generate('probe.' + extension, ['-f', 'lavfi', '-i', 'sine=frequency=550:duration=2',
+        '-c:a', codec, '-f', format]);
+      await page.locator('#music').setInputFiles({ name: 'probe.' + extension, mimeType, buffer: await readFile(file) });
+      await page.waitForFunction(ext => document.querySelector('#audioStatus').textContent.includes('probe.' + ext)
+        && !document.querySelector('#music').disabled, extension);
+      assert.match(await page.locator('#audioStatus').innerText(), /Tonspur hinzugefügt/);
+      const entry = page.locator('#audio > .row').last();
+      assert.match(await entry.innerText(), /2,0 s/);
+      await entry.getByRole('button', { name: 'Abspielen' }).click();
+      await entry.getByRole('button', { name: 'Pause' }).click();
+      await entry.getByRole('button', { name: 'Abspielen' }).waitFor();
+      if (extension !== 'AAC') await entry.getByRole('button', { name: 'Spur entfernen' }).click();
+    }
+    await page.locator('#voice').setInputFiles({ name: 'kaputt.wav', mimeType: '', buffer: Buffer.from('ungültig') });
+    await status(page, 'konnte nicht als Audio geöffnet werden');
+    assert.equal(await page.locator('#audio > .row').count(), 1);
+    await page.locator('#audio').getByLabel('Start (Sek.)').fill('0.5');
+    await page.locator('#audio').getByLabel('Start (Sek.)').press('Tab');
+    await page.locator('#audio').getByLabel('Lautstärke').fill('0.65');
+    await page.locator('#scenes').getByLabel('Dauer (Sek.)', { exact: true }).fill('1.8');
+    await page.locator('#scenes').getByLabel('Dauer (Sek.)', { exact: true }).press('Tab');
+    await page.locator('#resolution').selectOption('480');
+    await page.locator('#export').click();
+    await status(page, 'Video fertig');
+    const { path, metadata } = await download(page, 'mp4', 'audio-import.mp4');
+    assert.ok(metadata.streams.some(stream => stream.codec_type === 'audio'));
+    const pcm = execFileSync('ffmpeg', ['-v', 'error', '-i', path,
+      '-map', '0:a:0', '-ac', '1', '-ar', '16000', '-f', 's16le', '-']);
+    function peak(from, to) {
+      let result = 0;
+      for (let i = from; i < to; i++) result = Math.max(result, Math.abs(pcm.readInt16LE(i * 2)));
+      return result;
+    }
+    assert.ok(peak(0, 4000) < 70, 'Stille vor dem geplanten Audiostart');
+    assert.ok(peak(12000, 16000) > 400, 'Audiosignal nach dem geplanten Start');
   });
 
   await t.test('720p im Hochformat und 1080p im Querformat als echte MP4', async subtest => {

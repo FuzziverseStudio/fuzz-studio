@@ -46,17 +46,19 @@
       <section aria-labelledby="audioTitle">
         <h2 id="audioTitle">Musik und Stimme</h2>
         <div class="row">
-          <label>Musik hinzufügen <input id="music" type="file" accept="audio/*"></label>
-          <label>Stimme hinzufügen <input id="voice" type="file" accept="audio/*"></label>
+          <label>Musik hinzufügen <input id="music" type="file" accept=".mp3,.wav,.m4a,.aac,audio/*"></label>
+          <label>Stimme hinzufügen <input id="voice" type="file" accept=".mp3,.wav,.m4a,.aac,audio/*"></label>
         </div>
+        <p id="audioStatus" role="status" hidden></p>
         <div id="audio"></div>
       </section>
       <section aria-labelledby="projectTitle">
         <h2 id="projectTitle">Produktionsauftrag</h2>
         <p>Wähle die JSON-Datei und die dazugehörigen Medien mit den Dateinamen aus dem Auftrag.</p>
+        <p id="assetStatus" role="status" hidden></p>
         <div class="row">
           <label>Auftrag importieren <input id="import" type="file" accept=".json,application/json"></label>
-          <label>Medien für JSON auswählen <input id="assets" type="file" accept="image/*,video/*,audio/*" multiple></label>
+          <label>Medien für JSON auswählen <input id="assets" type="file" accept="image/*,video/*,.mp3,.wav,.m4a,.aac,audio/*" multiple></label>
           <button id="save" type="button">Auftrag als JSON speichern</button>
         </div>
       </section>

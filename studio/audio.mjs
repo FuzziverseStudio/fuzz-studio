@@ -1,3 +1,5 @@
+import { decodeAudio } from './audio-file.mjs';
+
 export async function prepareAudio(project, assets, dispose, signal, exporting) {
   if (!project.audio.length) return null;
   const AudioContext = window.AudioContext || window.webkitAudioContext;
@@ -34,13 +36,7 @@ export async function prepareAudio(project, assets, dispose, signal, exporting) 
         const file = assets.get(item.media);
         totalBytes += file.size;
         if (totalBytes > 64 * 1024 * 1024) throw new Error('Die Audiodateien sind zusammen zu groß (maximal 64 MB).');
-        try {
-          const buffer = await context.decodeAudioData(await file.arrayBuffer());
-          if (buffer.duration > 300) throw new Error('maximal fünf Minuten pro Datei');
-          decoded.set(item.media, buffer);
-        } catch (error) {
-          throw new Error(`„${item.media}“ konnte nicht als Audio geladen werden (${error.message || 'unbekanntes Format'}).`);
-        }
+        decoded.set(item.media, await decodeAudio(file, context));
       }
       signal.throwIfAborted();
       const source = context.createBufferSource();

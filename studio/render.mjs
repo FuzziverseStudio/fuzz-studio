@@ -1,4 +1,4 @@
-import { position, presets, timeline } from './project.mjs';
+import { mediaKind, position, presets, timeline } from './project.mjs';
 
 function background(ctx, width, height) {
   const gradient = ctx.createLinearGradient(0, 0, width, height);
@@ -138,6 +138,10 @@ export function renderer(canvas, project, media, onVideoError) {
         });
       }
       active = animate ? index : active;
+      if (animate && playing?.readyState >= 2 && !playing.seeking) {
+        const target = Math.min(t, playing.duration);
+        if (Math.abs(playing.currentTime - target) > .25) playing.currentTime = target;
+      }
       background(ctx, width, height);
       const settings = scene.effects;
       const preset = presets[settings.preset];
@@ -252,11 +256,11 @@ export async function loadMedia(project, assets, dispose, signal) {
   // Prepare one clip at a time to avoid starting all decoders concurrently on iPhone.
   for (const scene of project.scenes) {
     for (const name of [scene.media, ...scene.layers.map(layer => layer.media)]) {
-      if (name && assets.get(name).type.startsWith('image/') && !images.has(name)) {
+      if (name && mediaKind(assets.get(name)) === 'image' && !images.has(name)) {
         images.set(name, await load(new Image(), name, 'load'));
       }
     }
-    if (scene.media && assets.get(scene.media).type.startsWith('video/')) {
+    if (scene.media && mediaKind(assets.get(scene.media)) === 'video') {
       const video = document.createElement('video');
       video.muted = true;
       video.playsInline = true;

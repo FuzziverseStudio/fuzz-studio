@@ -1,7 +1,8 @@
-import { broadcast, dimensions, project, scene, validate } from './project.mjs';
+import { broadcast, dimensions, mediaKind, project, scene, validate } from './project.mjs';
 import { loadMedia, renderer } from './render.mjs';
 import { prepareAudio } from './audio.mjs';
 import { capture } from './record.mjs';
+import { audioDuration, audioPreview, inspectAudio } from './audio-file.mjs';
 
 const $ = id => document.getElementById(id);
 const canvas = $('canvas');
@@ -11,7 +12,19 @@ let run;
 let result;
 let sharing = false;
 let projectLoad = 0;
+let loadingAudio = false;
+const previewButtons = new Map();
+const audition = audioPreview(() => {
+  for (const [item, control] of previewButtons) {
+    control.textContent = audition.playing(item) ? 'Pause' : 'Abspielen';
+  }
+});
 const status = message => { $('status').textContent = message; };
+function localStatus(id, message) {
+  $(id).hidden = false;
+  $(id).textContent = message;
+  status(message);
+}
 
 function bind(input, value, update) {
   if (input.type === 'checkbox') input.checked = value;
@@ -55,27 +68,60 @@ function changeArray(list, index, refresh) {
   refresh();
 }
 
-function fileList(input, accept) {
+async function fileList(input, accept, report = status) {
+  const files = [...input.files];
+  input.value = '';
   try {
-    accept([...input.files]);
+    await accept(files);
   } catch (error) {
-    status(error.message);
-  } finally {
-    input.value = '';
+    report(error.message);
   }
 }
 
-function register(files) {
+function collectFiles(files) {
   const pending = new Map();
   for (const file of files) {
-    if (!/^(image|video|audio)\//.test(file.type)) throw new Error(`„${file.name}“ ist kein unterstützter Medientyp.`);
+    if (!mediaKind(file)) throw new Error(`„${file.name}“ ist kein unterstützter Medientyp. Für Audio kannst du MP3, WAV, M4A oder AAC wählen.`);
     const old = assets.get(file.name) || pending.get(file.name);
     if (old && (old.size !== file.size || old.lastModified !== file.lastModified || old.type !== file.type)) {
       throw new Error(`Der Dateiname „${file.name}“ ist bereits belegt. Benenne die zweite Datei in der Dateien-App um.`);
     }
-    pending.set(file.name, file);
+    pending.set(file.name, old || file);
   }
-  for (const [name, file] of pending) assets.set(name, file);
+  return pending;
+}
+
+function register(files) {
+  for (const [name, file] of collectFiles(files)) assets.set(name, file);
+}
+
+async function registerAudioFiles(files, role, report) {
+  if (!files.length || loadingAudio || run) return;
+  if (role && model.audio.length >= 8) throw new Error('Ein Projekt kann maximal acht Audiospuren enthalten.');
+  if (role && mediaKind(files[0]) !== 'audio') throw new Error('Wähle eine Audiodatei im Format MP3, WAV, M4A oder AAC.');
+  const pending = collectFiles(files);
+  const target = model;
+  loadingAudio = true;
+  controls();
+  report('Dateien werden geprüft …');
+  try {
+    for (const file of pending.values()) if (mediaKind(file) === 'audio') await inspectAudio(file);
+    if (model !== target) {
+      report('Das Projekt wurde gewechselt. Wähle die Medien erneut aus.');
+      return;
+    }
+    for (const [name, file] of pending) assets.set(name, file);
+    if (role) {
+      model.audio.push({ media: files[0].name, role, start: 0, volume: role === 'music' ? .55 : 1 });
+      report(`„${files[0].name}“ wurde als Tonspur hinzugefügt.`);
+    } else {
+      report(`${files.length} Medien ausgewählt.`);
+    }
+    renderEditor();
+  } finally {
+    loadingAudio = false;
+    controls();
+  }
 }
 
 function renderEditor() {
@@ -165,13 +211,40 @@ function renderEditor() {
   });
   const audio = $('audio');
   audio.replaceChildren();
+  previewButtons.clear();
   for (const [index, item] of model.audio.entries()) {
     const label = document.createElement('span');
-    label.textContent = `${item.role === 'music' ? 'Musik' : 'Stimme'} · ${item.media}`;
-    row(audio, label,
+    const file = assets.get(item.media);
+    const duration = audioDuration(file);
+    const time = new Intl.NumberFormat('de', { minimumFractionDigits: 1, maximumFractionDigits: 1 }).format(duration || 0);
+    label.textContent = `${item.role === 'music' ? 'Musik' : 'Stimme'} · ${item.media} · ${duration ? time + ' s' : 'Datei fehlt'}`;
+    const play = button(audition.playing(item) ? 'Pause' : 'Abspielen', async () => {
+      if (run || !file) return;
+      play.disabled = true;
+      try {
+        await audition.toggle(item, file);
+      } catch (error) {
+        localStatus('audioStatus', error.message);
+      } finally {
+        play.disabled = false;
+      }
+    });
+    play.disabled = !file;
+    previewButtons.set(item, play);
+    const volume = field('Lautstärke', 'range', item.volume, next => {
+      item.volume = next;
+      audition.volume(item);
+    }, { min: 0, max: 1, step: '.05' });
+    volume.querySelector('input').oninput = event => {
+      item.volume = event.target.valueAsNumber;
+      audition.volume(item);
+    };
+    row(audio, label, play,
       field('Start (Sek.)', 'number', item.start, next => { item.start = next; }, { min: 0, max: 179, step: '.1' }),
-      field('Lautstärke', 'range', item.volume, next => { item.volume = next; }, { min: 0, max: 1, step: '.05' }),
-      button('Spur entfernen', () => changeArray(model.audio, index, renderEditor)));
+      volume, button('Spur entfernen', () => {
+        audition.reset(item);
+        changeArray(model.audio, index, renderEditor);
+      }));
   }
 }
 
@@ -193,22 +266,18 @@ $('addMedia').onchange = event => fileList(event.target, files => {
   renderEditor();
 });
 for (const role of ['music', 'voice']) {
-  $(role).onchange = event => fileList(event.target, ([file]) => {
-    if (!file) return;
-    if (model.audio.length >= 8) throw new Error('Ein Projekt kann maximal acht Audiospuren enthalten.');
-    register([file]);
-    model.audio.push({ media: file.name, role, start: 0, volume: role === 'music' ? .55 : 1 });
-    renderEditor();
-  });
+  const report = message => localStatus('audioStatus', message);
+  $(role).onchange = event => fileList(event.target, files => registerAudioFiles(files, role, report), report);
 }
-$('assets').onchange = event => fileList(event.target, files => {
-  register(files);
-  status(`${files.length} Medien ausgewählt.`);
-});
+$('assets').onchange = event => {
+  const report = message => localStatus('assetStatus', message);
+  return fileList(event.target, files => registerAudioFiles(files, null, report), report);
+};
 $('broadcast').onclick = () => {
   if (JSON.stringify(model) !== JSON.stringify(project()) &&
     !window.confirm('Das aktuelle Projekt durch das Nachrichtenstudio ersetzen?')) return;
   ++projectLoad;
+  audition.reset();
   model = broadcast();
   renderEditor();
   status('Nachrichtenstudio geladen. Bearbeite die Schlagzeile in Szene 2.');
@@ -227,6 +296,7 @@ $('import').onchange = async event => {
     validate(data);
     if (JSON.stringify(model) !== JSON.stringify(project()) &&
       !window.confirm('Das aktuelle Projekt durch den importierten Auftrag ersetzen?')) return;
+    audition.reset();
     model = data;
     renderEditor();
     status('Auftrag geladen. Wähle die zugehörigen Medien aus und starte die Vorschau.');
@@ -249,7 +319,8 @@ $('save').onclick = () => {
 
 function controls() {
   $('editor').inert = Boolean(run);
-  for (const id of ['preview', 'export', 'format', 'resolution']) $(id).disabled = Boolean(run);
+  for (const id of ['format', 'resolution']) $(id).disabled = Boolean(run);
+  for (const id of ['preview', 'export', 'music', 'voice', 'assets']) $(id).disabled = Boolean(run) || loadingAudio;
   $('stop').disabled = !run || run.finishing;
   $('share').disabled = sharing;
 }
@@ -302,7 +373,8 @@ async function end(session, partial = false) {
 }
 
 async function start(exporting) {
-  if (run) return;
+  if (run || loadingAudio) return;
+  audition.pause();
   const session = { exporting, abort: new AbortController(), resources: [] };
   const dispose = callback => session.resources.push(callback);
   const fail = message => cleanup(session, message);
@@ -365,6 +437,7 @@ $('preview').onclick = () => { void start(false); };
 $('export').onclick = () => { void start(true); };
 $('stop').onclick = () => { if (run) void end(run, true); };
 document.addEventListener('visibilitychange', () => {
+  if (document.hidden) audition.pause();
   if (document.hidden && run?.exporting && !run.finishing) cleanup(run,
     'Export unterbrochen. Lass das Studio im Vordergrund und starte erneut.');
 });
