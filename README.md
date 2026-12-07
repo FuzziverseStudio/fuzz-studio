@@ -1,2 +1,23 @@
 # fuzz-studio
 AI-driven visual production engine by Fuzziverse Studio.
+
+## FUZZYWARE ENGINE
+
+Die Visual Engine verarbeitet Bild, optionalen Ton und einen Produktionsauftrag lokal im Browser. Für einen Demo-Clip kannst du direkt auf **Video exportieren** tippen.
+
+1. Öffne die App auf dem iPhone direkt in einem aktuellen Safari.
+2. Wähle bei Bedarf Bild, Audio und einen JSON-Auftrag. Mit **Vorschau starten** prüfst du den Clip.
+3. Tippe auf **Video exportieren**. Lass Safari im Vordergrund und das Display eingeschaltet. Mit **Stopp** kannst du eine laufende Aufnahme als Teilvideo abschließen.
+4. Tippe auf **Video teilen / speichern**. Wenn Safari das Teilen der Datei anbietet, zeigt iOS die verfügbaren Ziele. Ansonsten tippe auf **Video herunterladen** und suche nach der Datei in der Dateien-App unter **Downloads**.
+
+Die App bevorzugt MP4 und nutzt je nach Browser WebM als Rückfall. Ob iOS einen Clip in Fotos importieren kann, hängt auch von den enthaltenen Codecs ab.
+
+[Technische Analyse, Tests und Roadmap für Phase 1](docs/phase-1.md)
+
+## Phase 2 · Visual Production Studio
+
+Öffne auf einem Webserver die Route [`/studio/`](studio/index.html). Lade dort das **Nachrichtenstudio** für eine Demo oder füge eigene Bilder und Clips hinzu. Das klassische Studio ist weiterhin unter `/` erreichbar.
+
+- [Entwicklungsberichte und Geräteprüfung](docs/phase-2.md)
+- [Neural Fuzz Bridge und vollständige Beispiele](docs/produktionsformat-v1.md)
+- [FuzzMotion-Machbarkeitsstudie](docs/fuzzmotion-studie.md)
