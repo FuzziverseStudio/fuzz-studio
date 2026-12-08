@@ -12,3 +12,6 @@ This repository does not redistribute FFmpeg, Chromium, Blender, Rhubarb, speech
 - The optional test videos use **Victoria Harbour skyscrapers.jpg**, Wilfredo Rodríguez (Wilfredor), CC0 1.0. The video places the image on a canvas with visual overlays. The original photograph is not included in the repository. [Wikimedia source](https://commons.wikimedia.org/?curid=36018638) · [CC0](https://creativecommons.org/publicdomain/zero/1.0/)
 
 See the [license register](docs/open-fuzz/lizenzregister.md) for verified versions, planned integrations, and distribution questions.
+
+- AmbientCG material catalog data and preview links are used under the provider’s CC0 terms. No asset archives are bundled. [AmbientCG license](https://docs.ambientcg.com/license/)
+- Kokoro ONNX and ONNX Runtime are optional external QA tools. Model weights and voices are not distributed. See the [Phase 6 licensing record](docs/phase-6/lizenzen.md) for exact revisions and unresolved voice provenance.

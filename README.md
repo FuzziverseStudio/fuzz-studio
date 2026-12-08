@@ -44,3 +44,7 @@ FuzzVision erstellt lokale Spektrum-, Wellenform- und Lyric-Produktionen aus str
 - [Installation und Wiederholung](docs/open-fuzz/start.md)
 - [Abschlussbericht und Benchmarks](docs/open-fuzz/abschlussbericht.md)
 - [Lizenzregister](docs/open-fuzz/lizenzregister.md) · [Third-party notices](THIRD_PARTY_NOTICES.md)
+
+## Phase 6 · Open Fuzz
+
+[Entwicklungsbericht, Prüfwerte und Reproduktion](docs/phase-6/bericht.md) · [Lizenzregister](docs/phase-6/lizenzen.md)
