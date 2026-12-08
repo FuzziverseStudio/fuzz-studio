@@ -27,6 +27,33 @@
         <button id="quickUse" type="button">Vorlage laden</button>
       </div>
       <label>Titel oder Schlagzeile <input id="quickHeadline" type="text" maxlength="180"></label>
+      <div class="row"><button id="quickMusicPlan" type="button">Musikvideo aus dem Song planen</button></div>
+      <details id="cutoutTools">
+        <summary>Bild freistellen</summary>
+        <p>Für Motive vor einer einfarbigen Wand oder Leinwand. Deine Originaldatei bleibt erhalten.</p>
+        <div class="row">
+          <label>Bild zum Freistellen <input id="cutoutFile" type="file" accept="image/*"></label>
+          <label>Stärke <input id="cutoutStrength" type="range" min="10" max="100" step="1" value="36"></label>
+          <button id="cutoutRun" type="button">Hintergrund entfernen</button>
+        </div>
+        <img id="cutoutPreview" alt="Vorschau des freigestellten Bildes" hidden>
+        <div id="cutoutActions" class="row" hidden>
+          <button id="cutoutApply" type="button">In Szene verwenden</button>
+          <button id="cutoutSave" type="button">PNG speichern</button>
+        </div>
+        <p id="cutoutStatus" role="status"></p>
+      </details>
+      <details id="assetLibrary">
+        <summary>Freie Bilder und Materialien finden</summary>
+        <div class="row">
+          <label>Quelle <select id="libraryProvider"><option value="commons">Wikimedia Commons</option><option value="ambient">ambientCG · Katalogauszug</option></select></label>
+          <label>Suchbegriff <input id="libraryQuery" type="search" maxlength="120"></label>
+          <button id="librarySearch" type="button">Suchen</button>
+        </div>
+        <p id="libraryStatus" role="status"></p>
+        <div id="libraryResults" class="asset-grid"></div>
+        <button id="libraryNotices" type="button" disabled>Quellennachweise speichern</button>
+      </details>
       <p id="quickStatus" role="status" hidden></p>
     </section>
     <section id="monitor" aria-labelledby="outputTitle">
@@ -116,7 +143,7 @@
             <label>Lyrics oder Untertitel (optional) <input id="visionCaptions" type="file" accept=".srt,.vtt,text/vtt"></label>
             <label>Darstellung <select id="visionStyle"><option value="spectrum">Spektrum</option><option value="waveform">Wellenform</option></select></label>
             <label>Start im Song (Sek.) <input id="visionStart" type="number" value="0" min="0" max="299" step=".1"></label>
-            <label>Dauer (Sek.) <input id="visionDuration" type="number" value="12" min="1" max="180" step=".1"></label>
+            <label>Dauer (Sek.) <input id="visionDuration" type="number" value="12" min="1" max="240" step=".1"></label>
           </div>
           <div class="row">
             <button type="button" class="primary" id="visionPlan">Musikvideo planen</button>

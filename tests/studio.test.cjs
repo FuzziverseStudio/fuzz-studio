@@ -61,11 +61,11 @@ test('Studio im Browser', async t => {
   const { project, scene } = await import('../studio/project.mjs');
   const temporary = await mkdtemp(join(tmpdir(), 'fuzz-studio-'));
   t.after(() => rm(temporary, { recursive: true, force: true }));
-  const files = (await require('node:fs/promises').readdir(join(__dirname, '../studio'))).filter(file => /[.](html|css|mjs)$/.test(file));
+  const files = (await require('node:fs/promises').readdir(join(__dirname, '../studio'))).filter(file => /[.](html|css|mjs|json)$/.test(file));
   const contents = new Map(await Promise.all(files.map(async file => [file, await readFile(join(__dirname, '../studio', file))])));
   const server = createServer((request, response) => {
     const file = request.url === '/studio/' ? 'index.html' : request.url.replace(/^\/studio\//, '');
-    const contentsType = { html: 'text/html', css: 'text/css', mjs: 'text/javascript' }[file.split('.').at(-1)];
+    const contentsType = { html: 'text/html', css: 'text/css', mjs: 'text/javascript', json: 'application/json' }[file.split('.').at(-1)];
     if (!contents.has(file)) { response.writeHead(404).end(); return; }
     response.writeHead(200, { 'content-type': contentsType }).end(contents.get(file));
   });
@@ -339,6 +339,38 @@ test('Studio im Browser', async t => {
     await page.waitForFunction(() => document.querySelector('#visionStatus').textContent.includes('1 Szenen geplant'));
     await page.locator('#preview').click();
     await status(page, 'Vorschau beendet');
+  });
+
+  await t.test('Quick Studio plant direkt aus Musik, stellt frei und findet lokale Katalogeinträge', async subtest => {
+    const page=await open(subtest);
+    await page.locator('#quickAudio').setInputFiles({name:'musik.wav',mimeType:'audio/wav',buffer:await readFile(music)});
+    await status(page,'Tonspur hinzugefügt');
+    await page.locator('#quickMusicPlan').click();
+    await status(page,'s geplant');
+    await page.locator('#preview').click();
+    await status(page,'Vorschau beendet');
+    const portrait=generate('cutout-qa.png',['-f','lavfi','-i','color=green:s=64x64:d=1,drawbox=x=16:y=16:w=32:h=32:color=red:t=fill',
+      '-frames:v','1']);
+    await page.getByText('Bild freistellen',{exact:true}).click();
+    await page.locator('#cutoutFile').setInputFiles(portrait);
+    await page.locator('#cutoutRun').click();
+    await page.waitForFunction(()=>document.querySelector('#cutoutStatus').textContent.includes('PNG bereit'));
+    const pending=page.waitForEvent('download');
+    await page.locator('#cutoutSave').click();
+    const download=await pending;
+    assert.equal(download.suggestedFilename(),'cutout-qa-freigestellt.png');
+    assert.equal(await page.locator('#cutoutPreview').evaluate(async image=>{
+      await image.decode();
+      const canvas=document.createElement('canvas');canvas.width=64;canvas.height=64;
+      const ctx=canvas.getContext('2d');ctx.drawImage(image,0,0);
+      return ctx.getImageData(0,0,1,1).data[3]===0&&ctx.getImageData(32,32,1,1).data[3]===255;
+    }),true);
+    await page.getByText('Freie Bilder und Materialien finden',{exact:true}).click();
+    await page.locator('#libraryProvider').selectOption('ambient');
+    await page.locator('#libraryQuery').fill('wood');
+    await page.locator('#librarySearch').click();
+    await page.locator('#libraryResults article').first().waitFor();
+    assert.match(await page.locator('#libraryResults a').first().getAttribute('href'),/^https:\/\/ambientcg[.]com\/a\//);
   });
 
   await t.test('Nachrichtenstudio und Editor, WebM-Rückfall sowie Stoppen', async subtest => {

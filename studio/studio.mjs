@@ -1,3 +1,6 @@
+import { makeCutout } from './cutout.mjs';
+import { findAmbient, findCommons, readCommons } from './asset-catalog.mjs';
+import { quickPulse } from './quick-music.mjs';
 import { readCaptions, writeCaptions } from './captions.mjs';
 import { makeMusicJob } from './vision.mjs';
 import { direct } from './director.mjs';
@@ -422,6 +425,8 @@ function controls() {
   for (const id of ['preview', 'export', 'quickMedia', 'quickAudio', 'quickUse', 'quickHeadline', 'music', 'voice', 'assets', 'enqueue']) $(id).disabled = engine.busy || loadingAudio;
   $('stop').disabled = !engine.busy || engine.finishing;
   $('share').disabled = sharing;
+  $('quickMusicPlan').disabled = engine.busy || loadingAudio || !model.audio.some(track => track.role === 'music');
+  $('cutoutApply').disabled = engine.busy || loadingAudio;
   $('runNext').disabled = engine.busy || loadingAudio || !queue.some(job => job.state === 'queued');
 }
 
@@ -518,6 +523,134 @@ $('quickHeadline').onchange = event => {
   else if (text) shot.texts.push({ text, start: 0, end: shot.duration, position: 'top' });
   renderEditor();
 };
+
+$('quickMusicPlan').onclick = async () => {
+  if(engine.busy || loadingAudio) return;
+  const track=model.audio.find(value=>value.role==='music');
+  const file=track && assets.get(track.media);
+  if(!file) return quickStatus('Wähle zuerst eine Musikdatei.');
+  const current=model;
+  const candidate=primaryScene().media;
+  const picture=assets.get(candidate);
+  const image=picture && mediaKind(picture)==='image'?candidate:null;
+  if((model.scenes.length>1 || model.audio.length>1) &&
+    !window.confirm('Das aktuelle Projekt durch ein Musikvideo mit der ersten Musikspur ersetzen?')) return;
+  loadingAudio=true;
+  controls();
+  try {
+    const analysis=quickPulse(await inspectAudio(file));
+    if(current!==model)return;
+    const duration=Math.min(240,Math.floor(analysis.duration*1000)/1000);
+    const plan=makeMusicJob(analysis,{media:file.name,...model.export,image,duration,title:$('quickHeadline').value.trim()||undefined});
+    model=prepareJob(plan,assets);
+    selectedTemplate='';
+    renderEditor();
+    quickStatus(`${Math.round(duration)} s geplant · ${model.export.resolution}p · ${analysis.beats.length?'Schnitte nahe am Beat':'gleichmäßige Szenen'}.`);
+  } catch(error) { quickStatus(error.message); }
+  finally {loadingAudio=false;controls();}
+};
+let cutoutFile;
+let cutoutUrl;
+$('cutoutFile').onchange=()=>{
+  cutoutFile=null;
+  $('cutoutActions').hidden=true;
+  $('cutoutPreview').hidden=true;
+  if(cutoutUrl) URL.revokeObjectURL(cutoutUrl);
+};
+$('cutoutRun').onclick=async()=>{
+  const input=$('cutoutFile').files[0];
+  if(!input) { $('cutoutStatus').textContent='Wähle zuerst ein Bild.';return; }
+  const control=$('cutoutRun');
+  control.disabled=true;
+  try {
+    const prepared=await makeCutout(input,$('cutoutStrength').valueAsNumber);
+    if($('cutoutFile').files[0]!==input)return;
+    if(cutoutUrl)URL.revokeObjectURL(cutoutUrl);
+    cutoutFile=prepared.file;
+    cutoutUrl=URL.createObjectURL(cutoutFile);
+    $('cutoutPreview').src=cutoutUrl;
+    $('cutoutPreview').hidden=false;
+    $('cutoutActions').hidden=false;
+    $('cutoutStatus').textContent=`PNG bereit · ${prepared.width} × ${prepared.height}`;
+  } catch(error) { $('cutoutStatus').textContent=error.message; }
+  finally {control.disabled=false;}
+};
+$('cutoutSave').onclick=()=>{if(cutoutFile)downloadLocal(cutoutFile);};
+function adoptInScene(file,report) {
+  if(!file || engine.busy)return;
+  try {
+    register([file]);
+    primaryScene().media=file.name;
+    renderEditor();
+    report(`„${file.name}“ ist in der Szene.`);
+  } catch(error) {report(error.message);}
+}
+$('cutoutApply').onclick=()=>adoptInScene(cutoutFile,message=>{$('cutoutStatus').textContent=message;});
+
+const libraryProvenance=new Map();
+async function listLibrary(){
+  const control=$('librarySearch');
+  const status=$('libraryStatus');
+  const results=$('libraryResults');
+  const provider=$('libraryProvider').value;
+  const query=$('libraryQuery').value;
+  control.disabled=true;
+  results.replaceChildren();
+  status.textContent='Suche läuft …';
+  try {
+    const candidates=provider==='commons'?await findCommons(query,AbortSignal.timeout(15000)):await findAmbient(query);
+    status.textContent=candidates.length?`${candidates.length} Treffer`:'Keine passenden Treffer.';
+    for(const asset of candidates) {
+      const card=document.createElement('article');
+      const heading=document.createElement('strong');
+      heading.textContent=asset.title;
+      card.append(heading);
+      if(asset.preview) {
+        const image=new Image();
+        image.src=asset.preview;
+        image.alt='';
+        image.loading='lazy';
+        image.referrerPolicy='no-referrer';
+        card.append(image);
+      }
+      const source=document.createElement('a');
+      source.href=asset.source;
+      source.target='_blank';
+      source.rel='noopener noreferrer';
+      source.textContent=`Quelle · ${asset.license}`;
+      card.append(source);
+      if(provider==='ambient'&&asset.original){
+        const original=document.createElement('a');
+        original.href=asset.original;
+        original.rel='noopener noreferrer';
+        original.target='_blank';
+        original.textContent='Materialpaket beim Anbieter';
+        card.append(original);
+      }
+      if(provider==='commons'&&asset.license==='CC0-1.0'){
+        const use=button('In Szene verwenden',async()=>{
+          if(engine.busy)return;
+          use.disabled=true;
+          try {
+            const {file,provenance}=await readCommons(asset,AbortSignal.timeout(20000));
+            adoptInScene(file,message=>{status.textContent=message;});
+            if(primaryScene().media===file.name){
+              libraryProvenance.set(provenance.sha256,provenance);
+              $('libraryNotices').disabled=false;
+            }
+          } catch(error){status.textContent=error.message;}
+          finally{use.disabled=false;}
+        });
+        card.append(use);
+      }
+      results.append(card);
+    }
+  } catch(error) {status.textContent=error.message;}
+  finally {control.disabled=false;}
+}
+$('librarySearch').onclick=()=>{void listLibrary();};
+$('libraryNotices').onclick=()=>downloadLocal(new File([JSON.stringify({version:1,assets:[...libraryProvenance.values()]},null,2)],
+  'fuzz-quellen.json',{type:'application/json'}));
 
 function downloadLocal(file) {
   const link = document.createElement('a');
