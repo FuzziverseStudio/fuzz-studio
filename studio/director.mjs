@@ -37,7 +37,13 @@ export function direct(script) {
       if (!line.media) dialogue.push({ media, speaker: line.speaker, text: line.text,
         emotion: line.emotion, pause: line.pause, maximum: line.length });
       audio.push({ media, role: 'voice', start: elapsed + line.at, volume: line.volume ?? 1, normalize: true, fadeOut: .035 });
-      subtitles.push({ text: line.text, start: elapsed + line.at, end: elapsed + line.at + line.length });
+      const captionStart = line.captionStart ?? line.at;
+      const captionEnd = line.captionEnd ?? line.at + line.length;
+      if (!Number.isFinite(captionStart) || !Number.isFinite(captionEnd) || captionStart < 0 ||
+        captionEnd <= captionStart || captionEnd > duration) {
+        throw new Error(`Szene ${index + 1}, Dialog ${j + 1}: ungültiges Untertitelfenster.`);
+      }
+      subtitles.push({ text: line.text, start: elapsed + captionStart, end: elapsed + captionEnd });
     }
     for (const event of effects) {
       if (!Object.hasOwn(sounds, event.id) || !Number.isFinite(event.at) || event.at < 0 || event.at >= duration) {

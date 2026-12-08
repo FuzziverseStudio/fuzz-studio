@@ -52,6 +52,20 @@ test('B/C · Drehbuch, reguläre Profile und Medienpaket', async () => {
   assert.deepEqual(soundIds, ['whoosh', 'impact', 'plop']);
   assert.equal(job.audio.find(item => item.media === dialogue[1].media).start, 3.45);
   assert.equal(prepareJob(job).scenes[3].transition.type, 'cut');
+  const offset = structuredClone(raw);
+  offset.scenes[0].lines[0].captionStart = .6;
+  offset.scenes[0].lines[0].captionEnd = 1.8;
+  const timed = direct(offset).job;
+  assert.equal(timed.audio.find(track => track.role === 'voice').start, .45);
+  assert.deepEqual(timed.subtitles[0], { text: "What's that noise?", start: .6, end: 1.8 });
+  offset.scenes[0].lines[0].captionEnd = 100;
+  assert.throws(() => direct(offset), /Untertitelfenster/);
+  const controlled = structuredClone(job);
+  controlled.characters.kage.followCamera = true;
+  assert.equal(prepareJob(controlled).scenes[0].rig.followCamera, true);
+  controlled.characters.kage.followCamera = 1;
+  assert.throws(() => prepareJob(controlled), /followCamera/);
+
   assert.match(prepareJob(job).scenes[4].texts[0].text, /LESS HATE/);
   assert.ok(voiceSettings('Lord Fuzzy', {}, 'stern').pitch < voiceSettings('Fuzzy', {}, 'excited').pitch);
   assert.throws(() => voiceSettings('Nyx', { voice: '../unsafe' }), /Flite/);

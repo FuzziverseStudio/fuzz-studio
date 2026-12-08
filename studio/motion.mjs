@@ -18,6 +18,7 @@ export function validateRig(rig, path, checkAsset) {
   require(Number.isFinite(rig.size) && rig.size >= .1 && rig.size <= .9, 'size');
   require(Number.isFinite(rig.intensity) && rig.intensity >= 0 && rig.intensity <= 1, 'intensity');
   require(typeof rig.parts?.head === 'string', 'parts.head');
+  if (rig.followCamera !== undefined) require(typeof rig.followCamera === 'boolean', 'followCamera');
   if (rig.visemes !== undefined) {
     require(Array.isArray(rig.visemes) && rig.visemes.length <= 150, 'visemes');
     let end = 0;

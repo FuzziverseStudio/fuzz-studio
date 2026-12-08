@@ -190,7 +190,19 @@ export function renderer(canvas, project, media, onVideoError) {
         ctx.drawImage(image, x, layer.y * (height - h), w, h);
         ctx.globalAlpha = 1;
       }
-      if (scene.rig) drawRig(ctx, scene.rig, media.images, t, signal, width, height);
+      if (scene.rig) {
+        ctx.save();
+        if (scene.rig.followCamera) {
+          const scale = 1 + camera.zoom * .42;
+          const centerX = width * .5;
+          const centerY = height * .48;
+          ctx.translate(centerX + camera.x * width * .45, centerY + camera.y * height * .45);
+          ctx.scale(scale, scale);
+          ctx.translate(-centerX, -centerY);
+        }
+        drawRig(ctx, scene.rig, media.images, t, signal, width, height);
+        ctx.restore();
+      }
       if (scene.background === 'vignette') {
         const tint = ctx.createRadialGradient(width / 2, height / 2, height * .15, width / 2, height / 2, Math.hypot(width, height) * .55);
         tint.addColorStop(0, 'transparent');
