@@ -1,1 +1,3 @@
 .fuzz-autopilot/
+
+__pycache__/

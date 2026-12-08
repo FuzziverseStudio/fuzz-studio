@@ -36,3 +36,11 @@ Der lokale Produktionsablauf verbindet Drehbuch, Dialog-WAVs, Effekte, Medienpak
 - [Meilensteine, Abnahme und Geräteprüfung](docs/phase-4.md)
 - [Bridge 3 und lokale Schnittstelle](docs/bridge-v3.md)
 - [Sprachsynthese, Stimmen und Lizenzen](docs/fuzzvoice.md)
+
+## Phase 5 · Operation Open Fuzz
+
+FuzzVision erstellt lokale Spektrum-, Wellenform- und Lyric-Produktionen aus strukturierter Audioanalyse. Das Studio versteht weiterhin bestehende Auftragsversionen.
+
+- [Installation und Wiederholung](docs/open-fuzz/start.md)
+- [Abschlussbericht und Benchmarks](docs/open-fuzz/abschlussbericht.md)
+- [Lizenzregister](docs/open-fuzz/lizenzregister.md) · [Third-party notices](THIRD_PARTY_NOTICES.md)

@@ -26,8 +26,9 @@ def measure(path):
     if not 0.1 <= duration <= 600:
         raise ValueError("Sound Lab analysiert Audio zwischen 0,1 und 600 Sekunden.")
     result = run(["ffmpeg", "-nostdin", "-hide_banner", "-i", path, "-map", "0:a:0", "-t", "601",
-                  "-af", "ebur128=peak=true", "-ar", str(RATE), "-ac", "2", "-f", "f32le", "-"])
-    summary = result.stderr.decode(errors="replace").rsplit("Summary:", 1)[-1]
+                  "-af", "astats=metadata=0:reset=0,ebur128=peak=true", "-ar", str(RATE), "-ac", "2", "-f", "f32le", "-"])
+    messages = result.stderr.decode(errors="replace")
+    summary = messages.rsplit("Summary:", 1)[-1]
     def field(pattern, unit):
         match = re.search(rf"{pattern}:\s+([-\w.]+)\s+{unit}", summary)
         return float(match[1]) if match and match[1] not in {"-inf", "inf"} else None
@@ -39,9 +40,14 @@ def measure(path):
     lufs = field(r"\bI", "LUFS")
     if peak < 1e-8:
         lufs = None
+    source_levels = re.findall(r"Peak level dB:\s+(-?inf|-?\d+(?:\.\d+)?)", messages)
+    source_peak = float(source_levels[-1]) if source_levels and source_levels[-1] not in {"inf", "-inf"} else None
+    true_peak = field(r"Peak", "dBFS")
     loudness = {"integratedLufs": lufs, "loudnessRangeLu": field(r"\bLRA", "LU"),
-                "truePeakDbtp": field(r"Peak", "dBFS"), "samplePeakDbfs": round(20*np.log10(peak), 2) if peak else None,
-                "samplesAtOrAbove0999": clipping, "possibleClipping": clipping > 0}
+                "truePeakDbtp": true_peak, "sourceSamplePeakDbfs": source_peak, "samplePeakDbfs": round(20*np.log10(peak), 2) if peak else None,
+                "samplesAtOrAbove0999": clipping, "possibleClipping": clipping > 0
+                or (source_peak is not None and source_peak >= -.009)
+                or (true_peak is not None and true_peak >= 0)}
     return samples, loudness
 
 
