@@ -1,0 +1,32 @@
+{
+  "version": 2,
+  "export": { "resolution": 480, "format": "9:16" },
+  "assets": {
+    "stage": "buehne.jpg",
+    "body": "fuzzy-koerper.png",
+    "head": "fuzzy-kopf.png",
+    "eyes": "fuzzy-augen.png",
+    "ears": "fuzzy-ohr-links.png",
+    "mouth": "fuzzy-mund.png",
+    "voice": "fuzzy-sprecher.wav"
+  },
+  "characters": {
+    "moderation": {
+      "profile": "Fuzzy",
+      "x": 0.5,
+      "y": 0.5,
+      "size": 0.85,
+      "intensity": 0.65,
+      "parts": { "head": "head", "body": "body", "eyes": "eyes", "earLeft": "ears", "mouth": "mouth" }
+    }
+  },
+  "scenes": [
+    { "media": "stage", "duration": 8, "character": "moderation", "effects": { "preset": "stage", "reactive": true } }
+  ],
+  "audio": [
+    { "media": "voice", "role": "voice", "start": 0.25, "volume": 0.8 }
+  ],
+  "subtitles": [
+    { "text": "May the Fuzz be with you!", "start": 1, "end": 5 }
+  ]
+}

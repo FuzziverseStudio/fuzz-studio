@@ -1,0 +1,95 @@
+{
+  "version": 1,
+  "export": {
+    "resolution": 720,
+    "format": "9:16"
+  },
+  "scenes": [
+    {
+      "media": null,
+      "duration": 3,
+      "fit": "contain",
+      "x": 0,
+      "y": 0,
+      "scale": 1,
+      "transition": {
+        "type": "fade",
+        "duration": 0.45
+      },
+      "texts": [
+        {
+          "text": "FUZZIVERSE NEWS",
+          "position": "middle",
+          "start": 0,
+          "end": 3
+        }
+      ],
+      "layers": [],
+      "effects": {
+        "preset": "cyber",
+        "intensity": 0.45,
+        "reactive": false
+      }
+    },
+    {
+      "media": null,
+      "duration": 10,
+      "fit": "contain",
+      "x": 0,
+      "y": 0,
+      "scale": 1,
+      "transition": {
+        "type": "fade",
+        "duration": 0.45
+      },
+      "texts": [
+        {
+          "text": "Schlagzeile hier eingeben",
+          "position": "middle",
+          "start": 0,
+          "end": 10
+        },
+        {
+          "text": "FUZZIVERSE NEWS  •  LESS HATE. MORE FUZZ.",
+          "position": "ticker",
+          "start": 0,
+          "end": 10
+        }
+      ],
+      "layers": [],
+      "effects": {
+        "preset": "cyber",
+        "intensity": 0.45,
+        "reactive": false
+      }
+    },
+    {
+      "media": null,
+      "duration": 3,
+      "fit": "contain",
+      "x": 0,
+      "y": 0,
+      "scale": 1,
+      "transition": {
+        "type": "fade",
+        "duration": 0.45
+      },
+      "texts": [
+        {
+          "text": "ENDE DER SENDUNG",
+          "position": "middle",
+          "start": 0,
+          "end": 3
+        }
+      ],
+      "layers": [],
+      "effects": {
+        "preset": "cyber",
+        "intensity": 0.45,
+        "reactive": false
+      }
+    }
+  ],
+  "audio": [],
+  "satire": true
+}

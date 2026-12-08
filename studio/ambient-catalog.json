@@ -1,0 +1,326 @@
+{
+  "version": 1,
+  "catalogDate": "2026-12-08",
+  "source": "https://ambientcg.com/api/v2/full_json",
+  "assets": [
+    {
+      "id": "Wood099",
+      "title": "Wood 099",
+      "author": "ambientCG",
+      "source": "https://ambientcg.com/a/Wood099",
+      "license": "CC0-1.0",
+      "licenseUrl": "https://docs.ambientcg.com/license/",
+      "tags": [
+        "099",
+        "99",
+        "pattern",
+        "wood",
+        "wood099",
+        "wood"
+      ],
+      "preview": "https://acg-media.struffelproductions.com/file/ambientCG-Web/media/thumbnail/64-PNG/Wood099.png",
+      "original": "https://ambientcg.com/get?file=Wood099_1K-JPG.zip"
+    },
+    {
+      "id": "Wood098",
+      "title": "Wood 098",
+      "author": "ambientCG",
+      "source": "https://ambientcg.com/a/Wood098",
+      "license": "CC0-1.0",
+      "licenseUrl": "https://docs.ambientcg.com/license/",
+      "tags": [
+        "098",
+        "98",
+        "knots",
+        "rough",
+        "wood",
+        "wood098",
+        "wood"
+      ],
+      "preview": "https://acg-media.struffelproductions.com/file/ambientCG-Web/media/thumbnail/64-PNG/Wood098.png",
+      "original": "https://ambientcg.com/get?file=Wood098_1K-JPG.zip"
+    },
+    {
+      "id": "Wood097",
+      "title": "Wood 097",
+      "author": "ambientCG",
+      "source": "https://ambientcg.com/a/Wood097",
+      "license": "CC0-1.0",
+      "licenseUrl": "https://docs.ambientcg.com/license/",
+      "tags": [
+        "097",
+        "97",
+        "smooth",
+        "wood",
+        "wood097",
+        "wood"
+      ],
+      "preview": "https://acg-media.struffelproductions.com/file/ambientCG-Web/media/thumbnail/64-PNG/Wood097.png",
+      "original": "https://ambientcg.com/get?file=Wood097_1K-JPG.zip"
+    },
+    {
+      "id": "Metal064",
+      "title": "Metal 064",
+      "author": "ambientCG",
+      "source": "https://ambientcg.com/a/Metal064",
+      "license": "CC0-1.0",
+      "licenseUrl": "https://docs.ambientcg.com/license/",
+      "tags": [
+        "064",
+        "64",
+        "damaged",
+        "metal",
+        "metal064",
+        "rust",
+        "rusted",
+        "metal"
+      ],
+      "preview": "https://acg-media.struffelproductions.com/file/ambientCG-Web/media/thumbnail/64-PNG/Metal064.png",
+      "original": "https://ambientcg.com/get?file=Metal064_1K-JPG.zip"
+    },
+    {
+      "id": "Metal063",
+      "title": "Metal 063",
+      "author": "ambientCG",
+      "source": "https://ambientcg.com/a/Metal063",
+      "license": "CC0-1.0",
+      "licenseUrl": "https://docs.ambientcg.com/license/",
+      "tags": [
+        "063",
+        "63",
+        "aged",
+        "black",
+        "brown",
+        "dark",
+        "fine",
+        "glossy",
+        "industrial",
+        "metal",
+        "oxidized",
+        "polished",
+        "rust",
+        "rusty",
+        "smooth",
+        "steel",
+        "metal"
+      ],
+      "preview": "https://acg-media.struffelproductions.com/file/ambientCG-Web/media/thumbnail/64-PNG/Metal063.png",
+      "original": "https://ambientcg.com/get?file=Metal063_1K-JPG.zip"
+    },
+    {
+      "id": "CorrugatedSteel009",
+      "title": "Corrugated Steel 009",
+      "author": "ambientCG",
+      "source": "https://ambientcg.com/a/CorrugatedSteel009",
+      "license": "CC0-1.0",
+      "licenseUrl": "https://docs.ambientcg.com/license/",
+      "tags": [
+        "009",
+        "9",
+        "corrugated",
+        "corrugatedsteel009",
+        "dark",
+        "gray",
+        "industrial",
+        "metal",
+        "pipe",
+        "ribbed",
+        "ridged",
+        "rough",
+        "steel",
+        "striped",
+        "urban",
+        "worn",
+        "metal"
+      ],
+      "preview": "https://acg-media.struffelproductions.com/file/ambientCG-Web/media/thumbnail/64-PNG/CorrugatedSteel009.png",
+      "original": "https://ambientcg.com/get?file=CorrugatedSteel009_1K-JPG.zip"
+    },
+    {
+      "id": "Fabric087",
+      "title": "Fabric 087",
+      "author": "ambientCG",
+      "source": "https://ambientcg.com/a/Fabric087",
+      "license": "CC0-1.0",
+      "licenseUrl": "https://docs.ambientcg.com/license/",
+      "tags": [
+        "087",
+        "87",
+        "fabric",
+        "fabric087",
+        "fabric"
+      ],
+      "preview": "https://acg-media.struffelproductions.com/file/ambientCG-Web/media/thumbnail/64-PNG/Fabric087.png",
+      "original": "https://ambientcg.com/get?file=Fabric087_1K-JPG.zip"
+    },
+    {
+      "id": "Fabric086",
+      "title": "Fabric 086",
+      "author": "ambientCG",
+      "source": "https://ambientcg.com/a/Fabric086",
+      "license": "CC0-1.0",
+      "licenseUrl": "https://docs.ambientcg.com/license/",
+      "tags": [
+        "086",
+        "86",
+        "fabric",
+        "fabric086",
+        "fabric"
+      ],
+      "preview": "https://acg-media.struffelproductions.com/file/ambientCG-Web/media/thumbnail/64-PNG/Fabric086.png",
+      "original": "https://ambientcg.com/get?file=Fabric086_1K-JPG.zip"
+    },
+    {
+      "id": "Fabric085",
+      "title": "Fabric 085",
+      "author": "ambientCG",
+      "source": "https://ambientcg.com/a/Fabric085",
+      "license": "CC0-1.0",
+      "licenseUrl": "https://docs.ambientcg.com/license/",
+      "tags": [
+        "085",
+        "85",
+        "fabric",
+        "fabric085",
+        "orange",
+        "red",
+        "wool",
+        "fabric"
+      ],
+      "preview": "https://acg-media.struffelproductions.com/file/ambientCG-Web/media/thumbnail/64-PNG/Fabric085.png",
+      "original": "https://ambientcg.com/get?file=Fabric085_1K-JPG.zip"
+    },
+    {
+      "id": "Concrete049",
+      "title": "Concrete 049",
+      "author": "ambientCG",
+      "source": "https://ambientcg.com/a/Concrete049",
+      "license": "CC0-1.0",
+      "licenseUrl": "https://docs.ambientcg.com/license/",
+      "tags": [
+        "049",
+        "49",
+        "asphalt",
+        "concrete",
+        "concrete049",
+        "pebbles",
+        "stones",
+        "concrete"
+      ],
+      "preview": "https://acg-media.struffelproductions.com/file/ambientCG-Web/media/thumbnail/64-PNG/Concrete049.png",
+      "original": "https://ambientcg.com/get?file=Concrete049_1K-JPG.zip"
+    },
+    {
+      "id": "Concrete048",
+      "title": "Concrete 048",
+      "author": "ambientCG",
+      "source": "https://ambientcg.com/a/Concrete048",
+      "license": "CC0-1.0",
+      "licenseUrl": "https://docs.ambientcg.com/license/",
+      "tags": [
+        "048",
+        "48",
+        "beige",
+        "clean",
+        "concrete",
+        "floor",
+        "grey",
+        "hard",
+        "indoor",
+        "industrial",
+        "layered",
+        "minimalist",
+        "modern",
+        "outdoor",
+        "smooth",
+        "stone",
+        "subtle",
+        "uniform",
+        "urban",
+        "concrete"
+      ],
+      "preview": "https://acg-media.struffelproductions.com/file/ambientCG-Web/media/thumbnail/64-PNG/Concrete048.png",
+      "original": "https://ambientcg.com/get?file=Concrete048_1K-JPG.zip"
+    },
+    {
+      "id": "Concrete034",
+      "title": "Concrete 034",
+      "author": "ambientCG",
+      "source": "https://ambientcg.com/a/Concrete034",
+      "license": "CC0-1.0",
+      "licenseUrl": "https://docs.ambientcg.com/license/",
+      "tags": [
+        "34",
+        "concrete",
+        "grey",
+        "light",
+        "plaster",
+        "smooth",
+        "concrete"
+      ],
+      "preview": "https://acg-media.struffelproductions.com/file/ambientCG-Web/media/thumbnail/64-PNG/Concrete034.png",
+      "original": "https://ambientcg.com/get?file=Concrete034_1K-JPG.zip"
+    },
+    {
+      "id": "EveningSkyHDRI049B",
+      "title": "Evening Sky HDRI 049 B",
+      "author": "ambientCG",
+      "source": "https://ambientcg.com/a/EveningSkyHDRI049B",
+      "license": "CC0-1.0",
+      "licenseUrl": "https://docs.ambientcg.com/license/",
+      "tags": [
+        "049",
+        "49",
+        "evening",
+        "eveningskyhdri049b",
+        "hdri",
+        "sky",
+        "sunset",
+        "sky"
+      ],
+      "preview": "https://acg-media.struffelproductions.com/file/ambientCG-Web/media/thumbnail/64-PNG/EveningSkyHDRI049B.png",
+      "original": null
+    },
+    {
+      "id": "DaySkyHDRI072B",
+      "title": "Day Sky HDRI 072 B",
+      "author": "ambientCG",
+      "source": "https://ambientcg.com/a/DaySkyHDRI072B",
+      "license": "CC0-1.0",
+      "licenseUrl": "https://docs.ambientcg.com/license/",
+      "tags": [
+        "072",
+        "72",
+        "clear",
+        "day",
+        "dayskyhdri072b",
+        "hdri",
+        "sky",
+        "sunset",
+        "sky"
+      ],
+      "preview": "https://acg-media.struffelproductions.com/file/ambientCG-Web/media/thumbnail/64-PNG/DaySkyHDRI072B.png",
+      "original": null
+    },
+    {
+      "id": "EveningSkyHDRI049A",
+      "title": "Evening Sky HDRI 049 A",
+      "author": "ambientCG",
+      "source": "https://ambientcg.com/a/EveningSkyHDRI049A",
+      "license": "CC0-1.0",
+      "licenseUrl": "https://docs.ambientcg.com/license/",
+      "tags": [
+        "049",
+        "49",
+        "evening",
+        "eveningskyhdri049a",
+        "hdri",
+        "sky",
+        "sunset",
+        "sky"
+      ],
+      "preview": "https://acg-media.struffelproductions.com/file/ambientCG-Web/media/thumbnail/64-PNG/EveningSkyHDRI049A.png",
+      "original": null
+    }
+  ]
+}
