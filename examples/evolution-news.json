@@ -1,0 +1,12 @@
+{
+  "version": 2,
+  "template": "breaking",
+  "export": { "resolution": 480, "format": "9:16" },
+  "labels": {
+    "headline": "FUZZIVERSE: TESTSENDUNG",
+    "ticker": "FIKTIONALE SATIRE · LESS HATE. MORE FUZZ."
+  },
+  "subtitles": [
+    { "text": "Willkommen im Fuzziverse.", "start": 3.5, "end": 6 }
+  ]
+}

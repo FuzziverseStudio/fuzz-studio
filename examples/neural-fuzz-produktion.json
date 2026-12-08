@@ -1,0 +1,85 @@
+{
+  "version": 1,
+  "export": {
+    "resolution": 720,
+    "format": "9:16"
+  },
+  "scenes": [
+    {
+      "media": "buehne.jpg",
+      "duration": 5,
+      "fit": "contain",
+      "x": 0,
+      "y": 0,
+      "scale": 1,
+      "transition": {
+        "type": "cut",
+        "duration": 0.5
+      },
+      "texts": [
+        {
+          "text": "FADE OUT LOUD",
+          "start": 0.5,
+          "end": 4.5,
+          "position": "top"
+        }
+      ],
+      "layers": [
+        {
+          "media": "logo.png",
+          "x": 0.9,
+          "y": 0.9,
+          "width": 0.25,
+          "opacity": 0.8,
+          "start": 0,
+          "end": 5
+        }
+      ],
+      "effects": {
+        "preset": "stage",
+        "intensity": 0.65,
+        "reactive": true
+      }
+    },
+    {
+      "media": "licht.mp4",
+      "duration": 4,
+      "fit": "manual",
+      "x": 0.1,
+      "y": -0.1,
+      "scale": 0.9,
+      "transition": {
+        "type": "dissolve",
+        "duration": 0.6
+      },
+      "texts": [
+        {
+          "text": "LESS HATE. MORE FUZZ.",
+          "start": 1,
+          "end": 4,
+          "position": "bottom"
+        }
+      ],
+      "layers": [],
+      "effects": {
+        "preset": "drift",
+        "intensity": 0.4,
+        "reactive": false
+      }
+    }
+  ],
+  "audio": [
+    {
+      "media": "musik.m4a",
+      "role": "music",
+      "start": 0,
+      "volume": 0.5
+    },
+    {
+      "media": "stimme.wav",
+      "role": "voice",
+      "start": 1.2,
+      "volume": 1
+    }
+  ]
+}
