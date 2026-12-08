@@ -1,3 +1,5 @@
+import { readCaptions, writeCaptions } from './captions.mjs';
+import { makeMusicJob } from './vision.mjs';
 import { direct } from './director.mjs';
 import { sounds, soundWav } from './sounds.mjs';
 import { previewSpeech, voiceProfiles, voiceSettings } from './voice.mjs';
@@ -134,6 +136,11 @@ async function registerAudioFiles(files, role, report) {
 function renderEditor() {
   $('resolution').value = model.export.resolution;
   $('format').value = model.export.format;
+  const musicPicker = $('visionMedia');
+  const currentMusic = musicPicker.value;
+  musicPicker.replaceChildren(new Option('Musikdatei wählen',''));
+  for (const [name,file] of assets) if (mediaKind(file) === 'audio') musicPicker.add(new Option(name));
+  if ([...musicPicker.options].some(option => option.value === currentMusic)) musicPicker.value = currentMusic;
   $('ducking').value = model.mix?.ducking ?? 0;
   $('limiter').checked = model.mix?.limiter ?? false;
   const cards = $('scenes');
@@ -591,6 +598,42 @@ $('voiceTest').onclick = () => {
   } catch (error) { localStatus('audioStatus', error.message); }
 };
 try { voiceControls(); } catch { savedVoices = {}; voiceControls(); }
+
+async function visionCues() {
+  const file = $('visionCaptions').files[0];
+  if (!file) return [];
+  if (file.size > 256000) throw new Error('Untertiteldatei ist zu groß.');
+  return readCaptions(await file.text());
+}
+function visionMessage(message) { $('visionStatus').textContent = message; }
+$('visionPlan').onclick = async () => {
+  try {
+    const file = $('visionAnalysis').files[0];
+    const media = $('visionMedia').value;
+    if (!file || file.size > 3 * 1024 * 1024 || !media) throw new Error('Wähle die Analysedatei und unter „Medien für JSON auswählen“ den zugehörigen Song.');
+    const analysis = JSON.parse(await file.text());
+    const job = makeMusicJob(analysis, {
+      media, ...model.export, style: $('visionStyle').value, captions: await visionCues(),
+      start: $('visionStart').valueAsNumber, duration: $('visionDuration').valueAsNumber,
+    });
+    const planned = prepareJob(job, assets);
+    if (JSON.stringify(model) !== JSON.stringify(project()) &&
+      !window.confirm('Das aktuelle Projekt durch den Musikvideoplan ersetzen?')) return;
+    model = planned;
+    selectedTemplate = '';
+    renderEditor();
+    visionMessage(`${planned.scenes.length} Szenen geplant. Starte die Vorschau oder den Export.`);
+  } catch (error) { visionMessage(error.message); }
+};
+for (const kind of ['srt','vtt']) {
+  $('caption' + (kind === 'srt' ? 'Srt' : 'Vtt')).onclick = async () => {
+    try {
+      const cues = await visionCues();
+      if (!cues.length) throw new Error('Wähle zuerst eine Untertiteldatei.');
+      downloadLocal(new File([writeCaptions(cues, kind)], `untertitel.${kind}`, { type: 'text/plain' }));
+    } catch (error) { visionMessage(error.message); }
+  };
+}
 
 function renderQueue() {
   const list = $('queue');

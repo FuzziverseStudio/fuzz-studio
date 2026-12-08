@@ -8,7 +8,7 @@ import { constants } from 'node:fs';
 import { basename, dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { prepareJob } from '../studio/bridge.mjs';
-import { dimensions } from '../studio/project.mjs';
+import { dimensions, mediaNames } from '../studio/project.mjs';
 
 const require = createRequire(import.meta.url);
 const studio = fileURLToPath(new URL('../studio/', import.meta.url));
@@ -30,10 +30,7 @@ async function render() {
   if ((await stat(manifestPath)).size > 256 * 1024) throw new Error('Der Auftrag darf höchstens 256 KB groß sein.');
   const project = prepareJob(JSON.parse(await readFile(manifestPath, 'utf8')));
   const root = await realpath(assetFolder);
-  const names = new Set([
-    ...project.scenes.flatMap(shot => [shot.media, ...shot.layers.map(layer => layer.media), ...Object.values(shot.rig?.parts ?? {})]),
-    ...project.audio.map(item => item.media),
-  ].filter(Boolean));
+  const names = mediaNames(project);
   const assets = [];
   for (const name of names) {
     let path;

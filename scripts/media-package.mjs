@@ -1,3 +1,4 @@
+import { mediaNames } from '../studio/project.mjs';
 import { basename, dirname, join } from 'node:path';
 import { readFile, realpath, stat, writeFile } from 'node:fs/promises';
 import { prepareJob } from '../studio/bridge.mjs';
@@ -46,10 +47,7 @@ export function inspectPackage(bundle) {
 export async function pack(job, directory) {
   const project = prepareJob(job);
   const root = await realpath(directory);
-  const names = new Set([
-    ...project.scenes.flatMap(shot => [shot.media, ...shot.layers.map(layer => layer.media), ...Object.values(shot.rig?.parts ?? {})]),
-    ...project.audio.map(track => track.media),
-  ].filter(Boolean));
+  const names = mediaNames(project);
   let bytes = 0;
   const media = [];
   for (const name of names) {

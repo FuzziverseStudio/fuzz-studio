@@ -320,6 +320,27 @@ test('Studio im Browser', async t => {
     assert.equal(await page.locator('#voiceRate').inputValue(), '0.8');
   });
 
+  await t.test('FuzzVision im Browser mit Analyse und eigenen Lyrics', async subtest => {
+    const page = await open(subtest);
+    await page.locator('#mode-bridge').click();
+    await page.locator('#assets').setInputFiles([
+      { name: 'music.wav', mimeType: 'audio/wav', buffer: await readFile(music) },
+    ]);
+    await status(page, 'Medien ausgewählt');
+    await page.getByText('FuzzVision · Musikvideo planen', { exact: true }).click();
+    await page.locator('#visionAnalysis').setInputFiles({ name: 'analyse.json', mimeType:'application/json',
+      buffer: Buffer.from(JSON.stringify({version:1,duration:4,beats:[.3,.8,1.3,1.8]})) });
+    await page.locator('#visionMedia').selectOption('music.wav');
+    await page.locator('#visionCaptions').setInputFiles({ name: 'text.srt', mimeType:'text/plain',
+      buffer: Buffer.from('1\n00:00:00,350 --> 00:00:01,700\nEigene Lyrics\n') });
+    await page.locator('#visionDuration').fill('2');
+    await page.locator('#visionStyle').selectOption('waveform');
+    await page.locator('#visionPlan').click();
+    await page.waitForFunction(() => document.querySelector('#visionStatus').textContent.includes('1 Szenen geplant'));
+    await page.locator('#preview').click();
+    await status(page, 'Vorschau beendet');
+  });
+
   await t.test('Nachrichtenstudio und Editor, WebM-Rückfall sowie Stoppen', async subtest => {
     const page = await open(subtest, () => {
       const Native = MediaRecorder;

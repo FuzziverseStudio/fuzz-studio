@@ -36,7 +36,10 @@ export async function prepareAudio(project, assets, dispose, signal, exporting) 
   const voice = context.createAnalyser();
   voice.fftSize = 512;
   const voiceWave = new Float32Array(voice.fftSize);
+  const visualize = project.scenes.some(scene => scene.visualizer);
   const fft = new Uint8Array(analyser.frequencyBinCount);
+  const spectrum = new Float32Array(24);
+  const waveform = new Float32Array(64);
   const wave = new Float32Array(analyser.fftSize);
   const sources = [];
   const decoded = new Map();
@@ -99,7 +102,18 @@ export async function prepareAudio(project, assets, dispose, signal, exporting) 
       bassFloor += (bass - bassFloor) * .06;
       voice.getFloatTimeDomainData(voiceWave);
       const voiceLevel = Math.min(1, Math.sqrt(voiceWave.reduce((sum, sample) => sum + sample * sample, 0) / voiceWave.length) * 4);
-      return { level, bass, voice: voiceLevel, beat: Math.max(0, 1 - (time - lastBeat) * 4) };
+      if (visualize) {
+        const binHz = context.sampleRate / analyser.fftSize;
+        for (let i = 0; i < spectrum.length; i++) {
+          const lo = Math.max(1, Math.floor(45 * 170 ** (i / spectrum.length) / binHz));
+          const hi = Math.min(fft.length, Math.max(lo + 1, Math.floor(45 * 170 ** ((i + 1) / spectrum.length) / binHz)));
+          let max = 0;
+          for (let j = lo; j < hi; j++) max = Math.max(max, fft[j]);
+          spectrum[i] = max / 255;
+        }
+        for (let i = 0; i < waveform.length; i++) waveform[i] = wave[i * 4];
+      }
+      return { level, bass, voice: voiceLevel, visuals: visualize ? { spectrum, waveform } : null, beat: Math.max(0, 1 - (time - lastBeat) * 4) };
     },
   };
 }

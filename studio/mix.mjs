@@ -12,7 +12,9 @@ export function validateMix(track, path) {
 }
 
 export function audioWindow(buffer, track) {
-  if (!track.trimSilence && !track.normalize) return { offset: 0, duration: buffer.duration, boost: 1 };
+  const offset = track.sourceOffset ?? 0;
+  if (offset >= buffer.duration) throw new Error(`„${track.media}“ endet vor dem gewählten Audiostartpunkt.`);
+  if (!track.trimSilence && !track.normalize) return { offset, duration: buffer.duration - offset, boost: 1 };
   let first = buffer.length;
   let last = 0;
   let peak = 0;
@@ -28,8 +30,9 @@ export function audioWindow(buffer, track) {
     }
   }
   const pad = Math.round(buffer.sampleRate * .03);
-  const from = track.trimSilence && first < buffer.length ? Math.max(0, first - pad) : 0;
+  const from = Math.max(Math.round(offset * buffer.sampleRate), track.trimSilence && first < buffer.length ? first - pad : 0);
   const until = track.trimSilence && first < buffer.length ? Math.min(buffer.length, last + pad + 1) : buffer.length;
+  if (from >= until) throw new Error(`„${track.media}“ enthält nach dem Startpunkt kein Signal im gewählten Bereich.`);
   return { offset: from / buffer.sampleRate, duration: (until - from) / buffer.sampleRate,
     boost: track.normalize && peak > 0 ? Math.min(4, .75 / peak) : 1, peak };
 }

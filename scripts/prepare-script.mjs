@@ -1,3 +1,4 @@
+import { mediaNames } from '../studio/project.mjs';
 import { copyFile, mkdir, readFile, realpath, stat, writeFile } from 'node:fs/promises';
 import { constants } from 'node:fs';
 import { basename, dirname, join, resolve } from 'node:path';
@@ -18,10 +19,7 @@ try {
   await mkdir(target, { mode: 0o700 });
   const generated = new Set(dialogue.map(line => line.media));
   for (const id of soundIds) generated.add(`fuzz-${id}.wav`);
-  const names = new Set([
-    ...expanded.scenes.flatMap(shot => [shot.media, ...shot.layers.map(layer => layer.media), ...Object.values(shot.rig?.parts ?? {})]),
-    ...expanded.audio.map(track => track.media),
-  ].filter(Boolean));
+  const names = mediaNames(expanded);
   for (const name of names) {
     if (generated.has(name)) continue;
     const real = await realpath(join(source, name));

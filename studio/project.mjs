@@ -1,3 +1,4 @@
+import { visualizerStyles } from './vision.mjs';
 import { validateCues } from './cues.mjs';
 import { validateMix } from './mix.mjs';
 import { validateRig } from './motion.mjs';
@@ -97,6 +98,15 @@ export function validate(data, assets) {
       requireValue(item.end > item.start, field, 'Ende muss nach dem Start liegen');
     });
     validateCues(value, path);
+    if (value.visualizer !== undefined) {
+      object(value.visualizer, path + '.visualizer');
+      choice(value.visualizer.style, path + '.visualizer.style', visualizerStyles);
+      number(value.visualizer.intensity, path + '.visualizer.intensity', 0, 1);
+    }
+    if (value.rigs !== undefined) {
+      list(value.rigs, path + '.rigs', 0, 4);
+      value.rigs.forEach((rig, i) => validateRig(rig, path + '.rigs[' + i + ']', asset));
+    }
     if (value.rig !== undefined) validateRig(value.rig, path + '.rig', asset);
     object(value.effects, path + '.effects');
     choice(value.effects.preset, path + '.effects.preset', Object.keys(presets));
@@ -111,6 +121,7 @@ export function validate(data, assets) {
     asset(item.media, path + '.media', ['audio']);
     choice(item.role, path + '.role', ['music', 'voice', 'sfx']);
     validateMix(item, path);
+    if (item.sourceOffset !== undefined) number(item.sourceOffset, path + '.sourceOffset', 0, 299);
     number(item.start, path + '.start', 0, length);
     requireValue(item.start < length, path + '.start', 'muss vor dem Projektende liegen');
     number(item.volume, path + '.volume', 0, 1);
@@ -156,4 +167,12 @@ export function broadcast() {
     ],
   }));
   return data;
+}
+
+export function mediaNames(project) {
+  return new Set([
+    ...project.scenes.flatMap(shot => [shot.media, ...shot.layers.map(layer => layer.media),
+      ...[shot.rig, ...(shot.rigs ?? [])].filter(Boolean).flatMap(rig => Object.values(rig.parts))]),
+    ...project.audio.map(track => track.media),
+  ].filter(Boolean));
 }

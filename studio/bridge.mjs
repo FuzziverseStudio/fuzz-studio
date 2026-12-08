@@ -53,14 +53,22 @@ export function prepareJob(input, files) {
     value.effects = { ...scene().effects, ...object(value.effects, 'effects') };
     if (!Array.isArray(value.texts) || !Array.isArray(value.layers)) throw new Error('texts und layers müssen Listen sein.');
     value.layers = value.layers.map(item => ({ ...object(item, 'Ebene'), media: reference(item.media) }));
-    if (raw.character !== undefined) {
-      if (typeof raw.character !== 'string' || !Object.hasOwn(models, raw.character)) {
+    function resolveRig(id) {
+      if (typeof id !== 'string' || !Object.hasOwn(models, id)) {
         throw new Error(`Szene ${index + 1}: unbekannte Figur.`);
       }
-      const rig = object(models[raw.character], 'Figur');
-      value.rig = { ...rig, parts: Object.fromEntries(Object.entries(object(rig.parts, 'Figurenteile'))
+      const rig = object(models[id], 'Figur');
+      return { ...rig, parts: Object.fromEntries(Object.entries(object(rig.parts, 'Figurenteile'))
         .map(([part, name]) => [part, reference(name)])) };
+    }
+    if (raw.character !== undefined) {
+      value.rig = resolveRig(raw.character);
       delete value.character;
+    }
+    if (raw.cast !== undefined) {
+      if (!Array.isArray(raw.cast) || raw.cast.length > 4) throw new Error('cast: bis zu vier Figuren erwartet.');
+      value.rigs = raw.cast.map(resolveRig);
+      delete value.cast;
     }
     return value;
   });
@@ -94,19 +102,22 @@ export function writeJob(model) {
   const snapshot = prepareJob(model);
   const characters = {};
   const ids = new Map();
-  const scenes = snapshot.scenes.map(({ rig, ...shot }) => {
-    if (!rig) return shot;
+  function identifier(rig) {
     const definition = JSON.stringify(rig);
     if (!ids.has(definition)) {
       const id = `figur-${ids.size + 1}`;
       ids.set(definition, id);
       characters[id] = rig;
     }
-    return { ...shot, character: ids.get(definition) };
-  });
+    return ids.get(definition);
+  }
+  const scenes = snapshot.scenes.map(({ rig, rigs, ...shot }) => ({
+    ...shot, ...(rig ? { character: identifier(rig) } : {}),
+    ...(rigs?.length ? { cast: rigs.map(identifier) } : {}),
+  }));
   const advanced = snapshot.mix || snapshot.audio.length > 8 || snapshot.audio.some(track =>
-    track.role === 'sfx' || ['fadeIn', 'fadeOut', 'normalize', 'trimSilence'].some(field => field in track)) ||
-    scenes.some(shot => shot.camera || shot.cues || shot.focus || shot.background) ||
+    track.role === 'sfx' || ['sourceOffset', 'fadeIn', 'fadeOut', 'normalize', 'trimSilence'].some(field => field in track)) ||
+    scenes.some(shot => shot.camera || shot.cues || shot.focus || shot.background || shot.cast || shot.visualizer) ||
     Object.values(characters).some(rig => rig.visemes || rig.profile === 'Lord Fuzzy');
   return { ...snapshot, version: advanced ? 3 : 2, scenes, ...(ids.size ? { characters } : {}) };
 }

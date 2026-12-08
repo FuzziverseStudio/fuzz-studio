@@ -1,3 +1,4 @@
+import { drawVisualizer } from './vision.mjs';
 import { cameraPose, drawCues } from './cues.mjs';
 import { mediaKind, position, presets, timeline } from './project.mjs';
 import { drawRig } from './motion.mjs';
@@ -190,9 +191,9 @@ export function renderer(canvas, project, media, onVideoError) {
         ctx.drawImage(image, x, layer.y * (height - h), w, h);
         ctx.globalAlpha = 1;
       }
-      if (scene.rig) {
+      for (const rig of [scene.rig, ...(scene.rigs ?? [])].filter(Boolean)) {
         ctx.save();
-        if (scene.rig.followCamera) {
+        if (rig.followCamera) {
           const scale = 1 + camera.zoom * .42;
           const centerX = width * .5;
           const centerY = height * .48;
@@ -200,7 +201,7 @@ export function renderer(canvas, project, media, onVideoError) {
           ctx.scale(scale, scale);
           ctx.translate(-centerX, -centerY);
         }
-        drawRig(ctx, scene.rig, media.images, t, signal, width, height);
+        drawRig(ctx, rig, media.images, t, signal, width, height);
         ctx.restore();
       }
       if (scene.background === 'vignette') {
@@ -211,6 +212,7 @@ export function renderer(canvas, project, media, onVideoError) {
         ctx.fillRect(0, 0, width, height);
       }
       drawCues(ctx, scene.cues, t, width, height);
+      drawVisualizer(ctx, scene.visualizer, signal.visuals, width, height);
       const visibleTexts = new Map();
       for (const text of scene.texts) {
         if (t < text.start || t >= text.end) continue;
@@ -291,7 +293,7 @@ export async function loadMedia(project, assets, dispose, signal) {
   const backgrounds = [];
   // Prepare one clip at a time to avoid starting all decoders concurrently on iPhone.
   for (const scene of project.scenes) {
-    for (const name of [scene.media, ...scene.layers.map(layer => layer.media), ...Object.values(scene.rig?.parts ?? {})]) {
+    for (const name of [scene.media, ...scene.layers.map(layer => layer.media), ...Object.values(scene.rig?.parts ?? {}), ...(scene.rigs ?? []).flatMap(rig => Object.values(rig.parts))]) {
       if (name && mediaKind(assets.get(name)) === 'image' && !images.has(name)) {
         images.set(name, await load(new Image(), name, 'load'));
       }

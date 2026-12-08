@@ -108,6 +108,23 @@
           <button id="runNext" type="button">Nächsten Auftrag rendern</button>
         </div>
         <div id="queue" aria-label="Renderwarteschlange"></div>
+        <details id="visionTools">
+          <summary>FuzzVision · Musikvideo planen</summary>
+          <div class="row">
+            <label>Analysedatei <input id="visionAnalysis" type="file" accept=".json,application/json"></label>
+            <label>Musikdatei <select id="visionMedia"></select></label>
+            <label>Lyrics oder Untertitel (optional) <input id="visionCaptions" type="file" accept=".srt,.vtt,text/vtt"></label>
+            <label>Darstellung <select id="visionStyle"><option value="spectrum">Spektrum</option><option value="waveform">Wellenform</option></select></label>
+            <label>Start im Song (Sek.) <input id="visionStart" type="number" value="0" min="0" max="299" step=".1"></label>
+            <label>Dauer (Sek.) <input id="visionDuration" type="number" value="12" min="1" max="180" step=".1"></label>
+          </div>
+          <div class="row">
+            <button type="button" class="primary" id="visionPlan">Musikvideo planen</button>
+            <button type="button" id="captionSrt">SRT speichern</button>
+            <button type="button" id="captionVtt">VTT speichern</button>
+          </div>
+          <p id="visionStatus" role="status"></p>
+        </details>
       </section>
     </form>
   </main>
