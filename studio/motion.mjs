@@ -1,9 +1,12 @@
+import { actingPose, blendMouth, validatePerformance } from './performance.mjs';
+
 const profiles = { Fuzzy: 1, Kage: .72, Nyx: .85, 'Lord Fuzzy': .9 };
 const mouthShapes = { rest: [1, 1], open: [1, 2.2], wide: [1.32, 1.5], round: [.7, 1.9], closed: [1.15, .55] };
-const parts = ['wingLeft', 'wingRight', 'body', 'earLeft', 'earRight', 'head', 'eyes', 'lids', 'mouth'];
+const parts = ['wingLeft', 'wingRight', 'body', 'earLeft', 'earRight', 'head', 'eyes', 'lids', 'mouth', 'brows', 'handLeft', 'handRight'];
 const pivots = {
   wingLeft: [.45, .55], wingRight: [.55, .55], body: [.5, .82],
   earLeft: [.38, .35], earRight: [.62, .35], head: [.5, .55],
+  brows: [.5,.34], handLeft: [.27,.68], handRight: [.73,.68],
   eyes: [.5, .4], lids: [.5, .4], mouth: [.5, .5],
 };
 
@@ -19,6 +22,7 @@ export function validateRig(rig, path, checkAsset) {
   require(Number.isFinite(rig.intensity) && rig.intensity >= 0 && rig.intensity <= 1, 'intensity');
   require(typeof rig.parts?.head === 'string', 'parts.head');
   if (rig.followCamera !== undefined) require(typeof rig.followCamera === 'boolean', 'followCamera');
+  if (rig.performance !== undefined) validatePerformance(rig.performance, path + '.performance');
   if (rig.visemes !== undefined) {
     require(Array.isArray(rig.visemes) && rig.visemes.length <= 150, 'visemes');
     let end = 0;
@@ -52,6 +56,7 @@ export function motionPose(time, { profile, intensity }, audio) {
 export function drawRig(ctx, rig, images, time, signal, width, height) {
   const head = images.get(rig.parts.head);
   const pose = motionPose(time, rig, signal);
+  const acting = actingPose(time,rig.performance);
   const scale = rig.size * Math.min(width / head.naturalWidth, height / head.naturalHeight);
   const w = head.naturalWidth * scale;
   const h = head.naturalHeight * scale;
@@ -74,16 +79,18 @@ export function drawRig(ctx, rig, images, time, signal, width, height) {
   draw('body', 0, pose.breath, pose.breath);
   ctx.save();
   ctx.translate(w * .5, h * .55);
-  ctx.rotate(pose.head);
+  ctx.rotate(pose.head + acting.head);
   ctx.translate(-w * .5, -h * .55);
   draw('earLeft', pose.ear);
   draw('earRight', -pose.ear);
   draw('head');
   if (pose.blink && rig.parts.lids) draw('lids');
   else draw('eyes', 0, 1, pose.blink ? .15 : 1, pose.gazeX, pose.gazeY);
-  const shape = rig.visemes?.find(item => time >= item.start && time < item.end)?.shape;
-  const [mouthX, mouthY] = shape ? mouthShapes[shape] : [1, pose.mouth];
+  draw('brows', acting.brows * .08, 1, 1, 0, -acting.brows * .045);
+  const [mouthX,mouthY]=blendMouth(time,rig.visemes,mouthShapes,[1,pose.mouth],rig.performance?.smoothMouth);
   draw('mouth', 0, mouthX, mouthY);
   ctx.restore();
+  draw('handLeft', -acting.turn, 1, 1, 0, -acting.lift);
+  draw('handRight', acting.turn, 1, 1, 0, -acting.lift);
   ctx.restore();
 }

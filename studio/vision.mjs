@@ -7,8 +7,8 @@ export function makeMusicJob(analysis, options) {
     duration = analysis?.duration, image = null } = options;
   if (analysis?.version !== 1 || !Number.isFinite(analysis.duration) || !Array.isArray(analysis.beats)
     || analysis.beats.length > 3000 || !Number.isFinite(duration) || !Number.isFinite(start)
-    || start < 0 || start > 299 || duration < 1 || duration > 180 || start + duration > analysis.duration + .001) {
-    throw new Error('Analyse und Audiobereich prüfen. Eine Produktion erlaubt 1–180 Sekunden.');
+    || start < 0 || start > 299 || duration < 1 || duration > 240 || start + duration > Math.min(300,analysis.duration) + .001) {
+    throw new Error('Analyse und Audiobereich prüfen. Eine Browserproduktion erlaubt 1–240 Sekunden innerhalb der ersten fünf Audiominuten.');
   }
   if (!visualizerStyles.includes(style)) throw new Error('Spektrum oder Wellenform erwartet.');
   // The scene duration limits remain intact; prefer measured onset times near each cut.
@@ -34,7 +34,8 @@ export function makeMusicJob(analysis, options) {
   const subtitles = checkCaptions(captions).flatMap(cue =>
     cue.end > start && cue.start < start + duration
       ? [{ text: cue.text, start: Math.max(0, cue.start - start), end: Math.min(duration, cue.end - start) }] : []);
-  return { version: 3, export: { resolution, format }, scenes,
+  const longMusic = duration > 180;
+  return { version: 3, ...(longMusic && { longMusic }), export: { resolution: longMusic ? 480 : resolution, format }, scenes,
     audio: [{ media, role: 'music', start: 0, volume: .86, sourceOffset: start, fadeIn: .12 }],
     subtitles };
 }

@@ -113,7 +113,18 @@ export function validate(data, assets) {
     number(value.effects.intensity, path + '.effects.intensity', 0, 1);
     requireValue(typeof value.effects.reactive === 'boolean', path + '.effects.reactive', 'true oder false erwartet');
   });
-  number(length, 'Gesamtdauer', 1, 180);
+  if (data.longMusic !== undefined) requireValue(typeof data.longMusic === 'boolean', 'longMusic', 'true oder false');
+  number(length, 'Gesamtdauer', 1, data.longMusic ? 240 : 180);
+  if (data.longMusic) {
+    requireValue(data.export.resolution === 480, 'longMusic', 'für lange Projekte ist 480p erforderlich');
+    requireValue(data.scenes.every(shot => !shot.rig && !shot.rigs?.length && !shot.layers.length && shot.visualizer),
+      'longMusic', 'nur Visualizer-Szenen mit einem optionalen Standbild werden unterstützt');
+    const backgrounds = [...new Set(data.scenes.map(shot => shot.media).filter(Boolean))];
+    requireValue(backgrounds.length <= 1, 'longMusic', 'höchstens ein gemeinsames Standbild');
+    if (assets && backgrounds.length) requireValue(mediaKind(assets.get(backgrounds[0])) === 'image', 'longMusic', 'nur Standbilder');
+    requireValue(Array.isArray(data.audio) && data.audio.length === 1 && data.audio[0]?.role === 'music',
+      'longMusic', 'genau eine Musikdatei erforderlich');
+  }
   list(data.audio, 'audio', 0, 16);
   data.audio.forEach((item, index) => {
     const path = `audio[${index}]`;

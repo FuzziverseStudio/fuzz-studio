@@ -30,6 +30,7 @@ export function prepareJob(input, files) {
   const base = input.template === undefined ? project() : template(input.template, labels);
   const data = { ...base, export: { ...base.export, ...object(input.export ?? {}, 'export') } };
   if (input.mix !== undefined) data.mix = input.mix;
+  if (input.longMusic !== undefined) data.longMusic = input.longMusic;
   if (input.satire !== undefined) data.satire = input.satire;
   if (input.scenes !== undefined && (!Array.isArray(input.scenes) || input.scenes.length > 24)) {
     throw new Error('scenes: Liste mit höchstens 24 Szenen erwartet.');
@@ -115,9 +116,9 @@ export function writeJob(model) {
     ...shot, ...(rig ? { character: identifier(rig) } : {}),
     ...(rigs?.length ? { cast: rigs.map(identifier) } : {}),
   }));
-  const advanced = snapshot.mix || snapshot.audio.length > 8 || snapshot.audio.some(track =>
+  const advanced = snapshot.longMusic || snapshot.mix || snapshot.audio.length > 8 || snapshot.audio.some(track =>
     track.role === 'sfx' || ['sourceOffset', 'fadeIn', 'fadeOut', 'normalize', 'trimSilence'].some(field => field in track)) ||
     scenes.some(shot => shot.camera || shot.cues || shot.focus || shot.background || shot.cast || shot.visualizer) ||
-    Object.values(characters).some(rig => rig.visemes || rig.profile === 'Lord Fuzzy');
+    Object.values(characters).some(rig => rig.visemes || rig.performance || rig.profile === 'Lord Fuzzy');
   return { ...snapshot, version: advanced ? 3 : 2, scenes, ...(ids.size ? { characters } : {}) };
 }

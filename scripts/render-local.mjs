@@ -105,10 +105,12 @@ async function render() {
     const finalFormat = option ? 'mp4' : format;
     const destination = resolve(`${outputStem}.${finalFormat}`);
     if (option) {
+      const expected = project.scenes.reduce((sum, scene) => sum + scene.duration, 0);
       const temporary = await mkdtemp(join(tmpdir(), 'fuzz-transcode-'));
       try {
         const encoded = join(temporary, 'output.mp4');
         await promisify(execFile)('ffmpeg', ['-v', 'error', '-i', source, '-vf', 'fps=30',
+          ...(project.longMusic ? ['-t', expected.toFixed(3), '-preset', 'veryfast'] : []),
           '-c:v', 'libx264', '-pix_fmt', 'yuv420p', '-c:a', 'aac', '-movflags', '+faststart', encoded]);
         const { stdout } = await promisify(execFile)('ffprobe', ['-v', 'error', '-show_streams',
           '-show_format', '-of', 'json', encoded], { timeout: 15000 });
@@ -117,12 +119,11 @@ async function render() {
         const audio = metadata.streams.find(stream => stream.codec_type === 'audio');
         const size = dimensions(project.export);
         const duration = Number(metadata.format.duration);
-        const expected = project.scenes.reduce((sum, scene) => sum + scene.duration, 0);
         if (!metadata.format.format_name.split(',').includes('mp4') ||
           video?.codec_name !== 'h264' || video.width !== size.width || video.height !== size.height
           || video.avg_frame_rate !== '30/1' || (project.audio.length && audio?.codec_name !== 'aac')
           || !Number.isFinite(duration) || Math.abs(duration - expected) > .6) {
-          throw new Error('Datei hat die FFprobe-Qualitätsprüfung nicht bestanden.');
+          throw new Error(`FFprobe lehnt den Export ab. Erwartet ${expected.toFixed(3)} s, gemessen ${duration} s; ${video?.codec_name} ${video?.avg_frame_rate}, ${audio?.codec_name ?? 'ohne Ton'}.`);
         }
         let peakDb = null;
         if (audio) {
