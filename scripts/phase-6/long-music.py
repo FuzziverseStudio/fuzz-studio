@@ -9,7 +9,8 @@ import tempfile
 from pathlib import Path
 
 DIMENSIONS = {480:(854,480),720:(1280,720),1080:(1920,1080)}
-TIMECODE = re.compile(r'^\d{2}:\d{2}:\d{2},\d{3} --> \d{2}:\d{2}:\d{2},\d{3}$')
+CLOCK = r'[0-9]{2}:[0-5][0-9]:[0-5][0-9],[0-9]{3}'
+TIMECODE = re.compile(f'({CLOCK}) --> ({CLOCK})')
 
 
 def dimensions(size, ratio):
@@ -31,8 +32,11 @@ def captions_bytes(path):
     clean = []
     for block in re.split(r"\n[\t ]*\n",raw):
         lines = block.splitlines()
-        if len(lines)<3 or not lines[0].isdigit() or not TIMECODE.fullmatch(lines[1]):
+        timing = TIMECODE.fullmatch(lines[1]) if len(lines) >= 3 else None
+        if timing is None or not lines[0].isdigit():
             raise ValueError("Nur Standard-SRT mit nummerierten Zeitfenstern wird unterstützt.")
+        if timing[1] >= timing[2]:
+            raise ValueError("SRT-Ende muss nach dem Start liegen.")
         # Treat subtitle text as text. Strip ASS control sequences and XML-style cues.
         label = " ".join(lines[2:]).replace("{","(").replace("}",")").replace("\\","／")
         label = re.sub(r"<[^>]*>","",label).strip()
@@ -109,6 +113,8 @@ def render(args):
             destination.flush()
             try:os.link(destination.name,target)
             except FileExistsError:raise ValueError("Zieldatei existiert bereits.")
+        if last < 10:
+            print("progress 100",flush=True)
         print(json.dumps({"duration":actual,"requestedDuration":duration,"width":width,"height":height,
                           "fps":30,"video":"h264","audio":"aac","outputBytes":target.stat().st_size}))
 
