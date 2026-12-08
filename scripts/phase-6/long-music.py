@@ -20,7 +20,7 @@ def dimensions(size, ratio):
 
 def ffprobe(path, streams=False):
     fields = ["-show_streams"] if streams else ["-select_streams","a:0","-show_streams"]
-    return json.loads(subprocess.check_output(["ffprobe","-v","error",*fields,"-show_format","-of","json",str(path)],timeout=30))
+    return json.loads(subprocess.check_output(["ffprobe","-v","error","-protocol_whitelist","file",*fields,"-show_format","-of","json",str(path)],timeout=30))
 
 
 def captions_bytes(path):
@@ -77,7 +77,7 @@ def render(args):
                 raise ValueError("Nur JPG, PNG oder WebP als Hintergrund zulässig.")
             if background.stat().st_size>16*1024*1024:
                 raise ValueError("Bild größer als 16 MiB.")
-            base=["-loop","1","-framerate","30","-i",str(background)]
+            base=["-loop","1","-framerate","30","-protocol_whitelist","file","-i",str(background)]
             filters.append(f"[1:v]scale={width}:{height}:force_original_aspect_ratio=decrease,pad={width}:{height}:(ow-iw)/2:(oh-ih)/2:color=0x100b1e,setsar=1,format=yuv420p[base]")
         else:
             base=["-f","lavfi","-i",f"color=c=0x100b1e:s={width}x{height}:r=30"]
@@ -87,7 +87,7 @@ def render(args):
             (temp/"lyrics.srt").write_text(captions_bytes(args.captions),encoding="utf-8")
             final+=",subtitles=lyrics.srt:force_style='FontSize=21,Outline=2,Alignment=2,MarginV=25'"
         filters.append(final+",format=yuv420p[out]")
-        command=["ffmpeg","-nostdin","-v","error","-progress","pipe:1","-nostats","-threads",str(threads),"-i",str(input_path),
+        command=["ffmpeg","-nostdin","-v","error","-progress","pipe:1","-nostats","-threads",str(threads),"-protocol_whitelist","file","-i",str(input_path),
                  *base,"-filter_complex_threads","2","-filter_complex",";".join(filters),"-map","[out]","-map","[listen]",
                  "-t",str(round(duration,3)),"-c:v","libx264","-threads",str(threads),"-preset","veryfast","-crf","23",
                  "-c:a","aac","-b:a","160k","-movflags","+faststart",str(output)]

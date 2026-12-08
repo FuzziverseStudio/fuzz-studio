@@ -28,15 +28,16 @@ Debian Linux mit Chromium 156.0.8078.79 und FFmpeg 7.1.5. Drei zugewiesene CPU-K
 
 | Testproduktion | Ergebnis | Renderzeit und gemessener RAM |
 | --- | --- | --- |
-| Browser-Langlauf | 181,501 s, 854 × 480, 5.445 Bilder, H.264 High + AAC LC, 30 fps. Vollständige Dekodierung erfolgreich. −24 ms Audio-Versatz bei 2, 90 und 179 s. | 207,92 s, 983,2 MiB |
+| Ursprünglicher Browser-Auftrag, erneut gerendert | 186,016 s, 854 × 480, 5.580 Bilder, H.264 High + AAC LC, 30 fps. Vollständige Dekodierung erfolgreich. −19,19 ms Audio-Versatz bei 2, 90 und 183 s. | 215,53 s, 979,9 MiB |
+| Zweiter Browser-Langlauf | 181,501 s, 854 × 480, 5.445 Bilder, H.264 High + AAC LC, 30 fps. Vollständige Dekodierung erfolgreich. −24 ms Audio-Versatz bei 2, 90 und 179 s. | 207,92 s, 983,2 MiB |
 | Nativer Langlauf mit Untertiteln | 245 s, 854 × 480, 7.350 Bilder, H.264 High + AAC LC, 30 fps. Vollständige Dekodierung erfolgreich. 0 ms gemessener Audio-Versatz bei 2, 183 und 239 s. | 36,58 s, 113,1 MiB |
 | Test-Rig mit Kokoro und Rhubarb | 9,042 s, 720 × 1280, H.264 High + AAC LC, 30 fps. Vollständige Dekodierung erfolgreich. −23,88 ms gegenüber der geplanten Tonposition an drei Messpunkten. | 14,55 s, 1.062,8 MiB |
 | Kokoro-WAV | 4,35 s, Mono-PCM bei 24 kHz. Gemessene Spitzenaussteuerung 0,486 bezogen auf Vollaussteuerung. | 6,92 s, 263 MiB |
 | Einfache Benchmark-Referenz | 24 s, 480p quadratisch. Ausgabedatei 552.572 Byte. | 2,28 s, 83 MiB |
 
-Der erste Browserlauf erreichte den Aufnahmeabschluss und scheiterte danach an FFprobe. Die damalige Fehlermeldung enthielt keine Einzelmesswerte. Der neue Abschluss begrenzt die Dauer vor der Prüfung und nennt im Fehlerfall Soll-/Ist-Dauer und erkannte Codecs. Der 181,5-Sekunden-Lauf bestätigt den korrigierten Ablauf. Die Vergleichsmessungen prüfen die Ausrichtung der Audiospur zur Referenzzeit. Die genaue wahrgenommene Lippenbewegung wurde separat nicht bewertet.
+Der erste Browserlauf erreichte den Aufnahmeabschluss und scheiterte danach an FFprobe. Die damalige Fehlermeldung enthielt keine Einzelmesswerte. Der neue Abschluss begrenzt die Dauer vor der Prüfung und nennt im Fehlerfall Soll-/Ist-Dauer und erkannte Codecs. Der korrigierte Abschluss bestand mit dem ursprünglichen 186-Sekunden-Auftrag und mit einem separaten 181,5-Sekunden-Auftrag. Die Vergleichsmessungen prüfen die Ausrichtung der Audiospur zur Referenzzeit. Die genaue wahrgenommene Lippenbewegung wurde separat nicht bewertet.
 
-24 automatisierte Tests bestanden. Darin enthalten sind Bestandsregressionen für Export, Audioimport, erneuten Export und Teilen, Autopilot-Bridge samt Authentifizierung und Abbruch, Projektvalidierung, Browserabläufe und lokale Freistellung. Die Geräteprüfung auf iPhone, Live-Direktimport eines Commons-Assets im Browser und die Animationsqualität mit offiziellen Assets stehen aus. Die eingesehenen FUZZ-SYNC-Ordner für Charaktere, Stimmen, Musik und Eingang waren leer. Alle Testmedien sind synthetisch und bleiben privat.
+24 Node-/Chromium-Tests und vier Python-Tests bestanden. Der native Pfad hat eine Eingabe mit externer Medien-URL abgewiesen. Ein zusätzlicher Drei-Sekunden-Export mit Standbild und SRT wurde fehlerfrei dekodiert. Im Langvideo wurde der Untertitel nach Minute vier über einen Pixelvergleich bestätigt. Darin enthalten sind Bestandsregressionen für Export, Audioimport, erneuten Export und Teilen, Autopilot-Bridge samt Authentifizierung und Abbruch, Projektvalidierung, Browserabläufe und lokale Freistellung. Die Geräteprüfung auf iPhone und die Animationsqualität mit offiziellen Assets stehen aus. Die Live-CORS-Anfrage an Commons antwortete per HTTP mit Status 200 und passendem Header. Der Aufruf aus Chromium in dieser Umgebung scheiterte beim Netzwerkabruf. Der Direktimport ist deshalb noch offen. Die eingesehenen FUZZ-SYNC-Ordner für Charaktere, Stimmen, Musik und Eingang waren leer. Alle Testmedien sind synthetisch und bleiben privat.
 
 ## Wirtschaftlichkeit
 
@@ -58,6 +59,7 @@ Das Studio braucht einen statischen HTTP-Server, etwa `python3 -m http.server 30
 
 ```sh
 BROWSER_BIN=/usr/bin/chromium node --test tests/*.test.cjs
+python3 -m unittest discover -s tests -p phase6_cli_test.py
 python3 scripts/phase-6/resource-monitor.py --report messung.json --artifact song.mp4 -- \
   python3 scripts/phase-6/long-music.py musik.wav song.mp4 --duration 245 --captions lyrics.srt
 python3 scripts/open-fuzz/check-media.py song.mp4 musik.wav qc.json --probe 2 --probe 183 --probe 239
